@@ -1,5 +1,17 @@
 # AutoSorter
 
+## Laptop vision and teach mode
+
+Generic single-class YOLO component detection → per-object frozen DINOv2
+embeddings → teachable example matching → table-mm calibration → collision-aware
+next-pick selection → the existing ESP32 serial client.
+
+**Start with [docs/VISION.md](docs/VISION.md)** for Mac setup, photo labelling,
+detector training, calibration, teaching, dry runs and live sorting.
+Detector weights and physical calibration must be supplied before live use.
+
+Tests without models/hardware: `python -m unittest discover -s tests -v`
+
 ## Sorter firmware and laptop client
 
 Phone photo → laptop recognition → USB serial → ESP32-S3 → 2 × MG90S (yaw, fork extension).

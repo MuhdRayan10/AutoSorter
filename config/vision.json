@@ -1,0 +1,20 @@
+{
+  "detector_weights": "models/component.pt",
+  "calibration": "config/calibration.json",
+  "memory": "data/memory.json",
+  "bins": "config/bins.json",
+  "background": null,
+  "device": "auto",
+  "detector_confidence": 0.25,
+  "detector_image_size": 960,
+  "similarity_threshold": 0.8,
+  "similarity_margin": 0.05,
+  "neighbours_per_class": 3,
+  "edge_margin_px": 4,
+  "collision_margin_mm": 3,
+  "stability_mm": 2,
+  "stability_interval_s": 0.5,
+  "settle_s": 0.5,
+  "pick_timeout_s": 30,
+  "background_threshold": 30
+}

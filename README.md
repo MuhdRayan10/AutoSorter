@@ -1,5 +1,13 @@
 # AutoSorter
 
+## Standalone CV demo GUI
+
+Run `python run_cv_demo.py` in the vision environment to open **Vision Lab**:
+upload images or capture phone snapshots, inspect recognition, and teach new
+categories. No ESP32 or table calibration is required. If the component detector
+is not trained yet, draw regions manually to demonstrate DINOv2 classification.
+Setup and demo flow: [docs/CV_DEMO.md](docs/CV_DEMO.md).
+
 ## Laptop vision and teach mode
 
 Generic single-class YOLO component detection → per-object frozen DINOv2

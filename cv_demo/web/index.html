@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="demo-token" content="__SESSION_TOKEN__"><title>AutoSorter · Vision Lab</title>
+<link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body>
+<header><a class="brand" href="/" aria-label="Vision Lab home"><span class="brandmark">◈</span> AutoSorter <span class="slash">/</span> <strong>Vision Lab</strong></a><span class="pill"><i></i> CV demo · hardware independent</span></header>
+<main>
+  <section class="intro"><div><div class="eyebrow">SEE IT. TEACH IT. RECOGNISE IT.</div><h1>A new part.<br>A familiar face.</h1><p>Show the camera a component. Teach its name.<br>Watch the next example find its match.</p></div><div class="intro-aside"><span class="model-label">THE VISION STACK</span><div>YOLO <span>locates</span></div><div>DINOv2 <span>recognises</span></div><small id="device">Models load when you need them</small></div></section>
+  <section class="workspace">
+    <div class="left-column">
+      <div class="panel scene-panel">
+        <div class="panel-heading"><div><span class="eyebrow">01 / OBSERVE</span><h2>Your scene</h2></div><span id="source-tag" class="tag">No image yet</span></div>
+        <div class="toolbar"><button id="upload" class="button">↑ Upload image</button><input id="file" type="file" accept="image/jpeg,image/png" hidden><button id="capture" class="button">◎ Phone snapshot</button><label class="auto-label"><input id="auto" type="checkbox"> Repeat snapshots</label></div>
+        <div id="stage" class="stage">
+          <div id="empty" class="empty"><div class="viewfinder"><span>＋</span></div><h3>Bring a component into view</h3><p>Upload a JPEG or PNG, or capture a frame<br>from your mounted phone.</p><span class="empty-note">Your images stay on this Mac</span></div>
+          <div id="frame" class="frame" hidden><img id="scene" alt="Current component scene"><canvas id="overlay" aria-label="Detected components; click to select or drag to draw a region"></canvas></div>
+        </div>
+        <div class="scene-bottom"><div class="mode-picker"><label for="mode">Object regions</label><select id="mode"><option value="detector">YOLO detection</option><option value="manual">Draw regions manually</option></select></div><button id="analyse" class="button primary" disabled>Analyse scene <span>↗</span></button></div>
+        <div id="hint" class="hint">YOLO locates components; DINOv2 compares them with your taught examples.</div>
+        <div id="drawing-tools" class="drawing-tools" hidden><span>Drag a box around each component.</span><button id="undo" class="text-button">Undo box</button><button id="clear" class="text-button">Clear boxes</button></div>
+      </div>
+      <div class="metrics"><div><span>OBJECTS</span><strong id="objects-count">—</strong></div><div><span>RECOGNISED</span><strong id="matched-count">—</strong></div><div><span>UNKNOWN</span><strong id="unknown-count">—</strong></div><div><span>LAST ANALYSIS</span><strong id="latency">—</strong></div></div>
+      <div class="panel results-panel"><div class="panel-heading"><div><span class="eyebrow">02 / RECOGNISE</span><h2>What the model sees</h2></div><span id="analysis-mode" class="tag">Awaiting a scene</span></div><div id="results" class="results"><p class="placeholder">Object crops, labels and match scores will appear here.</p></div></div>
+    </div>
+    <aside>
+      <div class="panel teach-panel"><span class="eyebrow">03 / TEACH</span><h2>Give it a name.</h2><p class="muted">A few examples turn an unknown part into a category it can recognise.</p>
+        <div id="selected-preview" class="selected-preview"><span>Click an analysed object to select it</span></div>
+        <form id="teach-form"><label for="category">Category name</label><input id="category" maxlength="60" list="category-list" placeholder="e.g. washer" required autocomplete="off"><datalist id="category-list"></datalist><label for="bin">Demo destination</label><select id="bin"><option value="1">Bin 1</option><option value="2">Bin 2</option><option value="3">Bin 3</option><option value="4">Bin 4</option></select><button id="teach" class="button primary full" disabled>＋ Teach this example</button></form>
+        <p class="microcopy">Rotate or flip the part between examples. Teaching adds visual memory immediately; model weights stay frozen.</p>
+      </div>
+      <div class="panel memory-panel"><div class="memory-heading"><h2>Visual memory</h2><span id="examples" class="count-badge">0</span></div><div id="classes"><p class="placeholder">Your taught categories live here.</p></div><small>Saved between sessions. This demo has its own example memory.</small></div>
+      <details class="panel settings"><summary>Recognition settings <span>＋</span></summary><label for="threshold">Minimum similarity <output id="threshold-value">0.80</output></label><input id="threshold" type="range" min="0" max="1" step="0.01" value="0.8"><label for="margin">Winning margin <output id="margin-value">0.05</output></label><input id="margin" type="range" min="0" max="0.5" step="0.01" value="0.05"><p class="microcopy">Match scores are similarities, not probabilities. Re-analyse after changing a setting.</p><button id="load" class="button full">Load models ahead of demo</button><p class="microcopy">First use may download DINOv2. YOLO needs your trained component checkpoint.</p></details>
+    </aside>
+  </section>
+  <footer><span>Visual recognition, one example at a time.</span><span>Local inference · No motion commands</span></footer>
+</main>
+<div id="status" role="status" aria-live="polite" hidden></div><div id="busy" role="status" aria-live="polite" hidden><span class="spinner"></span><div><strong id="busy-title">Analysing scene…</strong><small>First model use can take longer while weights load.</small></div></div>
+</body></html>

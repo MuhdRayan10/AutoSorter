@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AutoSorter Build Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a workshop build sheet. Left: sticky step rail. Right: one numbered card per build step,
+   each with three parts bins (plywood / printed / bought) and a sign-off checklist.
+   Colours follow the CAD file's own colour coding: plywood tan, printed blue, moving printed orange, bought metal grey. */
+:root {
+  --bg: #F2F4F3;
+  --surface: #FFFFFF;
+  --fg: #182226;
+  --muted: #56646A;
+  --line: #CBD3D3;
+  --ply: #C69A55;
+  --ply-soft: #EEDFC4;
+  --prn: #29799E;
+  --prn-soft: #D4E7EF;
+  --frk: #DB6F26;
+  --mtl: #8A969C;
+  --warn: #A8322A;
+  --warn-soft: #F6E1DE;
+  --ok: #2F7D4F;
+  --zone: rgba(47,125,79,.16);
+  --font-display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111719; --surface: #182124; --fg: #E3EAEB; --muted: #9AAAAF; --line: #2E3B3F;
+  --ply: #C9A066; --ply-soft: #3A2F1F; --prn: #55A9CF; --prn-soft: #17323E; --frk: #F08A44;
+  --mtl: #9DA9AE; --warn: #F08A80; --warn-soft: #3A1D1A; --ok: #6CC08F; --zone: rgba(108,192,143,.18);
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #111719; --surface: #182124; --fg: #E3EAEB; --muted: #9AAAAF; --line: #2E3B3F;
+  --ply: #C9A066; --ply-soft: #3A2F1F; --prn: #55A9CF; --prn-soft: #17323E; --frk: #F08A44;
+  --mtl: #9DA9AE; --warn: #F08A80; --warn-soft: #3A1D1A; --ok: #6CC08F; --zone: rgba(108,192,143,.18);
+  color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--font-body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; letter-spacing: .01em; margin: 0; line-height: 1.08; }
+h1 { font-size: clamp(2.3rem, 5vw, 3.4rem); font-weight: 700; }
+h2 { font-size: 1.9rem; font-weight: 600; }
+h3 { font-size: 1.15rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+p { margin: 0; max-width: 68ch; }
+code, .mono { font-family: var(--font-mono); font-size: .88em; }
+code { background: var(--prn-soft); padding: .08em .35em; border-radius: 4px; }
+a { color: var(--prn); }
+
+/* header */
+.top { display: grid; gap: 14px; padding-bottom: 22px; border-bottom: 2px solid var(--fg); }
+.eyebrow { font-family: var(--font-mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.lede { font-size: 1.08rem; max-width: 70ch; }
+.alert { display: grid; gap: 6px; border: 1.5px solid var(--warn); background: var(--warn-soft); border-radius: 8px; padding: 12px 16px; max-width: 80ch; }
+.alert strong { color: var(--warn); }
+.alert ul { margin: 0; padding-left: 1.1rem; }
+
+/* legend */
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: .86rem; color: var(--muted); }
+.sw { display: inline-flex; align-items: center; gap: 7px; }
+.sw i { width: 18px; height: 12px; border-radius: 2px; display: inline-block; border: 1px solid var(--fg); }
+.sw .s-ply { background: var(--ply); } .sw .s-prn { background: var(--prn); } .sw .s-frk { background: var(--frk); }
+.sw .s-mtl { background: var(--mtl); } .sw .s-tbd { background: transparent; border-style: dashed; }
+
+/* figures */
+.overview { display: grid; gap: 22px; padding-block: 26px; }
+.figrow { display: grid; grid-template-columns: 1.55fr 1fr; gap: 22px; align-items: start; }
+figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 10px; min-width: 0; }
+figcaption { font-size: .86rem; color: var(--muted); max-width: 72ch; }
+.scroll { overflow-x: auto; }
+svg.fig { display: block; width: 100%; height: auto; color: var(--fg); }
+svg.side { min-width: 760px; } svg.plan { min-width: 340px; } svg.crankfig { min-width: 520px; } svg.wire { min-width: 620px; }
+svg .ply { fill: var(--ply-soft); stroke: var(--ply); stroke-width: 1.2; }
+svg .ply.behind { fill: none; stroke-dasharray: 4 3; }
+svg .ply.over { fill: none; stroke-dasharray: 5 3; stroke-width: 1.4; }
+svg .prn { fill: var(--prn); stroke: var(--prn); stroke-width: .8; }
+svg .frk { fill: var(--frk); stroke: var(--frk); stroke-width: .8; }
+svg .mtl { fill: var(--mtl); stroke: var(--mtl); }
+svg .met2 { fill: var(--mtl); stroke: var(--fg); stroke-width: .6; }
+svg .tbd { fill: none; stroke: var(--fg); stroke-width: 1.2; stroke-dasharray: 3 3; }
+svg .smp { fill: var(--fg); }
+svg .sight { fill: var(--ok); fill-opacity: .14; stroke: none; }
+svg .zone { fill: var(--zone); stroke: var(--ok); stroke-width: 1; }
+svg .mark { fill: none; stroke: var(--ok); stroke-width: 1.6; }
+svg .grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 4; }
+svg .ldr { stroke: var(--muted); stroke-width: .9; fill: none; }
+svg .axis { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 6 3 1 3; }
+svg .dot { fill: var(--fg); }
+svg .crank { stroke: var(--frk); stroke-width: 7; stroke-linecap: round; }
+svg .link { stroke: var(--mtl); stroke-width: 5; stroke-linecap: round; }
+svg text { fill: currentColor; font-family: var(--font-body); font-size: 12px; }
+svg text.dim { font-family: var(--font-mono); font-size: 11px; fill: var(--muted); }
+svg text.b { font-weight: 600; }
+svg .box { fill: var(--surface); stroke: var(--fg); stroke-width: 1.3; }
+svg .boxwarm { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.3; }
+svg .wpos { stroke: var(--warn); stroke-width: 2.4; fill: none; }
+svg .wgnd { stroke: var(--fg); stroke-width: 2.4; fill: none; }
+svg .wsig { stroke: var(--prn); stroke-width: 2; fill: none; stroke-dasharray: 6 3; }
+svg .wusb { stroke: var(--mtl); stroke-width: 4; fill: none; }
+svg .xmark { stroke: var(--warn); stroke-width: 2.4; }
+
+/* master table */
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: .9rem; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--font-display); font-size: 1rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+td .n { font-family: var(--font-mono); font-size: .82em; color: var(--muted); }
+
+/* steps layout */
+.layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; padding-top: 30px; }
+.rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); align-self: start; display: grid; gap: 10px; }
+.rail ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: s -1; }
+.rail li { counter-increment: s; }
+.rail a { display: grid; grid-template-columns: 30px 1fr auto; gap: 6px; align-items: baseline; padding: 6px 8px; border-radius: 6px; text-decoration: none; color: var(--fg); font-size: .9rem; line-height: 1.3; }
+.rail a::before { content: counter(s, decimal-leading-zero); font-family: var(--font-mono); font-size: .78rem; color: var(--muted); }
+.rail a:hover, .rail a:focus-visible { background: var(--surface); outline: none; box-shadow: inset 0 0 0 1px var(--line); }
+.rail a .tick { font-family: var(--font-mono); font-size: .72rem; color: var(--muted); }
+.rail a.done .tick { color: var(--ok); }
+.progress { font-family: var(--font-mono); font-size: .8rem; color: var(--muted); }
+.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.bar > span { display: block; height: 100%; width: 0; background: var(--ok); transition: width .3s; }
+.reset { font: inherit; font-size: .8rem; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; cursor: pointer; justify-self: start; }
+.reset:focus-visible { outline: 2px solid var(--prn); outline-offset: 2px; }
+
+.steps { display: grid; gap: 26px; min-width: 0; }
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 22px; display: grid; gap: 16px; scroll-margin-top: 16px; min-width: 0; }
+.step header { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: baseline; }
+.num { font-family: var(--font-display); font-weight: 700; font-size: 2.6rem; line-height: .9; color: var(--prn); grid-row: span 2; }
+.why { color: var(--muted); grid-column: 2; }
+.bins { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.bin { border-radius: 8px; padding: 10px 12px; border: 1px solid var(--line); display: grid; gap: 6px; align-content: start; min-width: 0; }
+.bin h4 { margin: 0; font-family: var(--font-mono); font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; display: flex; align-items: center; gap: 7px; font-weight: 500; }
+.bin h4::before { content: ""; width: 12px; height: 9px; border-radius: 2px; border: 1px solid var(--fg); }
+.bin.wood h4::before { background: var(--ply); } .bin.print h4::before { background: var(--prn); } .bin.buy h4::before { background: var(--mtl); }
+.bin ul { margin: 0; padding-left: 1rem; font-size: .9rem; display: grid; gap: 3px; }
+.bin .none { font-size: .88rem; color: var(--muted); font-style: italic; }
+.do { margin: 0; padding-left: 1.3rem; display: grid; gap: 8px; max-width: 76ch; }
+.do li::marker { font-family: var(--font-mono); color: var(--muted); }
+.note { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 8px 12px; border-radius: 0 6px 6px 0; font-size: .92rem; max-width: 80ch; }
+.note.info { border-left-color: var(--prn); background: var(--prn-soft); }
+.checks { display: grid; gap: 6px; border-top: 1px dashed var(--line); padding-top: 12px; }
+.checks label { display: grid; grid-template-columns: 20px 1fr; gap: 8px; align-items: start; cursor: pointer; font-size: .93rem; max-width: 80ch; }
+.checks input { width: 17px; height: 17px; margin: 3px 0 0; accent-color: var(--ok); }
+.checks input:focus-visible { outline: 2px solid var(--prn); outline-offset: 2px; }
+.checks label:has(input:checked) span { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--ok); }
+pre { margin: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; font: .84rem/1.5 var(--font-mono); }
+.poses { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+.pose { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: .88rem; }
+.pose b { font-family: var(--font-display); font-size: 1.1rem; letter-spacing: .03em; display: block; }
+.pose .mono { color: var(--muted); }
+footer { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: .86rem; display: grid; gap: 6px; }
+
+@media (max-width: 900px) {
+  .figrow { grid-template-columns: 1fr; }
+  .layout { grid-template-columns: 1fr; }
+  .rail { position: static; }
+  .rail ol { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+}
+@media (max-width: 640px) {
+  .bins, .poses { grid-template-columns: 1fr; }
+  .step { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .bar > span { transition: none; } html { scroll-behavior: auto; } }
+html { scroll-behavior: smooth; }
+</style>
+
+<div class="wrap">
+<header class="top">
+  <div class="eyebrow">WTH 2026 · four-bin fork sorter · revision v2 · 5 mm plywood · 2 × MG90S</div>
+  <h1>AutoSorter Build Guide</h1>
+  <p class="lede">Build order for the physical sorter, from bare plywood to the first camera-driven pick. Each step lists the plywood, printed and bought parts it uses. Tick the checks as you go; your ticks are saved in this browser only.</p>
+  <div class="alert" role="note">
+    <strong>Read before cutting or gluing</strong>
+    <ul>
+      <li><b>Neither MG90S mount is designed yet.</b> The CAD uses a standard-size servo placeholder (about 41 × 21 × 41 mm). The MG90S is about 22.8 × 12.2 × 28.5 mm. Measure your servos and adapt both mounts before steps 05 and 07.</li>
+      <li>Positions and heights here come from <code>four_bin_sorter_v2.scad</code> and <code>CONNECTIONS-UPDATED-CONTEXT.md</code>. Exact plywood cut sizes for groups 1–4, 6 and 7 are in <code>CUTTING-AND-ASSEMBLY.txt</code>, which isn't reproduced here. Use that sheet for cutting.</li>
+      <li>Nothing has been tested on the real build: torque, fit, clearance and chute flow are all unverified.</li>
+    </ul>
+  </div>
+  <div class="legend" aria-label="Colour key">
+    <span class="sw"><i class="s-ply"></i>Plywood, groups G1–G7</span>
+    <span class="sw"><i class="s-prn"></i>Printed part</span>
+    <span class="sw"><i class="s-frk"></i>Printed moving part (fork, crank, flap)</span>
+    <span class="sw"><i class="s-mtl"></i>Bought metal (rods, shaft, pins)</span>
+    <span class="sw"><i class="s-tbd"></i>Servo or phone, outline only</span>
+  </div>
+</header>
+
+<section class="overview" aria-labelledby="ov">
+  <h2 id="ov">The whole machine</h2>
+  <div class="figrow">
+    <figure>
+      <div class="scroll"><svg viewBox="0 0 1168 695" role="img" aria-label="Side elevation of the sorter at the LOAD pose, drawn to scale from the CAD: base, table on its pedestal, gantry beam carrying the yaw shaft, carrier with rods, carriage and fork hanging below it, chute and camera frame." class="fig side"><line x1="290.0" y1="480.0" x2="877.5" y2="480.0" class="grid" /><text x="293.0" y="476.0" class="dim" text-anchor="start" >z table top 140</text><line x1="290.0" y1="357.5" x2="877.5" y2="357.5" class="grid" /><text x="293.0" y="353.5" class="dim" text-anchor="start" >z carrier underside 238</text><line x1="290.0" y1="290.0" x2="877.5" y2="290.0" class="grid" /><text x="293.0" y="286.0" class="dim" text-anchor="start" >z beam top 292</text><line x1="290.0" y1="130.0" x2="877.5" y2="130.0" class="grid" /><text x="293.0" y="126.0" class="dim" text-anchor="start" >z phone support 420</text><rect x="296.2" y="648.8" width="575.0" height="6.2" class="ply g1" /><rect x="796.2" y="130.0" width="30.0" height="518.8" class="ply g4" /><rect x="665.0" y="130.0" width="162.5" height="12.5" class="ply g4" /><rect x="702.5" y="130.0" width="45.0" height="5.0" class="ply g4" /><rect x="708.8" y="103.8" width="30.0" height="26.2" class="prn" /><rect x="593.8" y="107.5" width="212.5" height="17.5" class="tbd" /><polygon points="611.2,125.0 593.8,480.0 628.8,480.0" class="sight"/><rect x="542.5" y="297.5" width="82.5" height="351.2" class="ply g2 behind" /><rect x="542.5" y="290.0" width="82.5" height="7.5" class="ply g2" /><polygon points="649.6,490.0 790.5,595.0 790.5,598.8 649.6,493.8" class="ply g6"/><rect x="665.4" y="509.2" width="10.0" height="139.5" class="ply g6" /><rect x="758.9" y="579.0" width="10.0" height="69.8" class="ply g6" /><rect x="788.0" y="547.5" width="3.8" height="47.5" class="frk" /><rect x="540.0" y="642.5" width="87.5" height="6.2" class="ply g5" /><rect x="556.2" y="486.2" width="55.0" height="156.2" class="ply g5" /><rect x="515.0" y="480.0" width="137.5" height="6.2" class="ply g5" /><rect x="452.5" y="480.0" width="63.8" height="6.2" class="ply g5" /><rect x="458.8" y="486.2" width="43.8" height="162.5" class="ply g5" /><rect x="561.2" y="182.5" width="45.0" height="107.5" class="ply g7 behind" /><rect x="552.5" y="285.0" width="62.5" height="5.0" class="prn" /><rect x="573.1" y="260.0" width="21.2" height="25.0" class="prn" /><rect x="570.0" y="247.0" width="27.5" height="12.5" class="prn" /><rect x="580.0" y="235.0" width="7.5" height="122.5" class="mtl" /><rect x="565.0" y="237.5" width="37.5" height="6.2" class="prn" /><rect x="569.5" y="195.0" width="28.5" height="36.2" class="tbd" /><rect x="368.8" y="351.2" width="365.0" height="6.2" class="ply g3" /><rect x="556.2" y="345.0" width="36.2" height="6.2" class="prn" /><rect x="572.5" y="328.8" width="22.5" height="16.2" class="prn" /><rect x="451.2" y="401.2" width="15.0" height="20.0" class="prn" /><rect x="451.2" y="357.5" width="15.0" height="43.8" class="prn" /><rect x="716.2" y="401.2" width="15.0" height="20.0" class="prn" /><rect x="716.2" y="357.5" width="15.0" height="43.8" class="prn" /><rect x="451.2" y="407.5" width="280.0" height="7.5" class="mtl" /><rect x="486.2" y="403.8" width="63.8" height="15.0" class="prn" /><rect x="534.9" y="411.2" width="5.0" height="48.8" class="prn" /><rect x="486.2" y="387.5" width="22.5" height="23.8" class="prn" /><rect x="539.9" y="464.7" width="52.5" height="15.0" class="frk" /><rect x="539.9" y="441.2" width="3.8" height="23.8" class="frk" /><rect x="409.5" y="355.6" width="28.5" height="35.6" class="tbd" /><rect x="356.0" y="392.5" width="85.3" height="5.0" class="frk" /><rect x="356.0" y="382.5" width="146.5" height="5.0" class="met2" /><rect x="359.1" y="377.5" width="3.8" height="21.2" class="mtl" /><rect x="495.6" y="377.5" width="3.8" height="21.2" class="mtl" /><rect x="602.5" y="473.8" width="17.5" height="6.2" class="smp" /><line x1="569.5" y1="211.2" x2="282.0" y2="161.0" class="ldr" /><circle cx="569.5" cy="211.2" r="2" class="dot"/><text x="278.0" y="165.0" class="lbl" text-anchor="end" >yaw MG90S — mount not designed yet</text><line x1="570.0" y1="253.8" x2="282.0" y2="198.5" class="ldr" /><circle cx="570.0" cy="253.8" r="2" class="dot"/><text x="278.0" y="202.5" class="lbl" text-anchor="end" >shaft_collar (takes the weight)</text><line x1="573.1" y1="272.5" x2="282.0" y2="236.0" class="ldr" /><circle cx="573.1" cy="272.5" r="2" class="dot"/><text x="278.0" y="240.0" class="lbl" text-anchor="end" >bearing_holder sleeve</text><line x1="558.8" y1="293.8" x2="282.0" y2="269.8" class="ldr" /><circle cx="558.8" cy="293.8" r="2" class="dot"/><text x="278.0" y="273.8" class="lbl" text-anchor="end" >gantry beam (G2)</text><line x1="433.8" y1="355.0" x2="282.0" y2="311.0" class="ldr" /><circle cx="433.8" cy="355.0" r="2" class="dot"/><text x="278.0" y="315.0" class="lbl" text-anchor="end" >carrier plate (G3)</text><line x1="410.0" y1="373.8" x2="282.0" y2="336.0" class="ldr" /><circle cx="410.0" cy="373.8" r="2" class="dot"/><text x="278.0" y="340.0" class="lbl" text-anchor="end" >ext MG90S — mount not designed yet</text><line x1="361.0" y1="395.0" x2="282.0" y2="369.8" class="ldr" /><circle cx="361.0" cy="395.0" r="2" class="dot"/><text x="278.0" y="373.8" class="lbl" text-anchor="end" >crank + link</text><line x1="458.8" y1="411.2" x2="282.0" y2="394.8" class="ldr" /><circle cx="458.8" cy="411.2" r="2" class="dot"/><text x="278.0" y="398.8" class="lbl" text-anchor="end" >rod_end + 6 mm guide rods</text><line x1="508.8" y1="411.2" x2="282.0" y2="419.8" class="ldr" /><circle cx="508.8" cy="411.2" r="2" class="dot"/><text x="278.0" y="423.8" class="lbl" text-anchor="end" >carriage</text><line x1="558.8" y1="472.5" x2="282.0" y2="451.0" class="ldr" /><circle cx="558.8" cy="472.5" r="2" class="dot"/><text x="278.0" y="455.0" class="lbl" text-anchor="end" >fork (0.25 mm above table)</text><line x1="483.8" y1="482.5" x2="282.0" y2="503.5" class="ldr" /><circle cx="483.8" cy="482.5" r="2" class="dot"/><text x="278.0" y="507.5" class="lbl" text-anchor="end" >loading shelf (G5)</text><line x1="583.8" y1="555.0" x2="282.0" y2="563.5" class="ldr" /><circle cx="583.8" cy="555.0" r="2" class="dot"/><text x="278.0" y="567.5" class="lbl" text-anchor="end" >pedestal + Ø110 disc (G5)</text><line x1="708.8" y1="107.5" x2="885.5" y2="63.5" class="ldr" /><circle cx="708.8" cy="107.5" r="2" class="dot"/><text x="889.5" y="67.5" class="lbl" text-anchor="start" >phone (lens over the load mark)</text><line x1="811.2" y1="280.0" x2="885.5" y2="238.5" class="ldr" /><circle cx="811.2" cy="280.0" r="2" class="dot"/><text x="889.5" y="242.5" class="lbl" text-anchor="start" >camera frame posts (G4)</text><line x1="746.2" y1="530.0" x2="885.5" y2="476.0" class="ldr" /><circle cx="746.2" cy="530.0" r="2" class="dot"/><text x="889.5" y="480.0" class="lbl" text-anchor="start" >chute (G6), bins 2 & 3 overlap here</text><line x1="790.5" y1="567.5" x2="885.5" y2="532.2" class="ldr" /><circle cx="790.5" cy="567.5" r="2" class="dot"/><text x="889.5" y="536.2" class="lbl" text-anchor="start" >manual flap on hinge blocks</text><line x1="611.2" y1="476.2" x2="885.5" y2="444.8" class="ldr" /><circle cx="611.2" cy="476.2" r="2" class="dot"/><text x="889.5" y="448.8" class="lbl" text-anchor="start" >part on load mark</text><text x="296.2" y="691.5" class="dim" text-anchor="start" >◀ FRONT (you stand here)</text><text x="871.2" y="691.5" class="dim" text-anchor="end" >REAR (camera side) ▶</text></svg></div>
+      <figcaption>Side view at LOAD, to scale, looking from the right. The table never moves. The carrier hangs from the yaw shaft, and the shaft collar on top of the gantry carries its weight. The fork slides parts across the table and never lifts them. Heights are in mm from the underside of the base.</figcaption>
+    </figure>
+    <figure>
+      <div class="scroll"><svg viewBox="-30 0 670 640" role="img" aria-label="Plan view to scale: square base, gantry posts left and right, central table with the pick zone, four chutes fanning out to the rear at 22.5, 67.5, 112.5 and 157.5 degrees, loading shelf at the front and camera posts at the rear." class="fig plan"><polygon points="81.5,518.5 518.5,518.5 518.5,81.5 81.5,81.5" class="ply g1"/><polygon points="86.2,331.4 105.2,331.4 105.2,268.6 86.2,268.6" class="ply g2"/><polygon points="494.8,331.4 513.8,331.4 513.8,268.6 494.8,268.6" class="ply g2"/><polygon points="86.2,331.4 513.8,331.4 513.8,268.6 86.2,268.6" class="ply g2 over"/><polygon points="357.7,297.7 467.6,260.4 446.6,209.5 342.4,260.8" class="ply g6"/><polygon points="467.6,260.4 470.3,259.3 449.2,208.4 446.6,209.5" class="frk"/><polygon points="465.5,272.6 481.3,266.0 478.4,259.0 462.6,265.6" class="prn"/><polygon points="439.3,209.4 455.1,202.8 452.2,195.8 436.4,202.4" class="prn"/><text x="479.9" y="223.5" class="lbl b" text-anchor="middle" >Bin 1</text><text x="479.9" y="236.5" class="dim" text-anchor="middle" >22.5°</text><polygon points="339.2,257.6 390.5,153.4 339.6,132.4 302.3,242.3" class="ply g6"/><polygon points="390.5,153.4 391.6,150.8 340.7,129.7 339.6,132.4" class="frk"/><polygon points="397.6,163.6 404.2,147.8 397.2,144.9 390.6,160.7" class="prn"/><polygon points="334.4,137.4 341.0,121.6 334.0,118.7 327.4,134.5" class="prn"/><text x="374.5" y="118.1" class="lbl b" text-anchor="middle" >Bin 2</text><text x="374.5" y="131.1" class="dim" text-anchor="middle" >67.5°</text><polygon points="297.7,242.3 260.4,132.4 209.5,153.4 260.8,257.6" class="ply g6"/><polygon points="260.4,132.4 259.3,129.7 208.4,150.8 209.5,153.4" class="frk"/><polygon points="272.6,134.5 266.0,118.7 259.0,121.6 265.6,137.4" class="prn"/><polygon points="209.4,160.7 202.8,144.9 195.8,147.8 202.4,163.6" class="prn"/><text x="225.5" y="118.1" class="lbl b" text-anchor="middle" >Bin 3</text><text x="225.5" y="131.1" class="dim" text-anchor="middle" >112.5°</text><polygon points="257.6,260.8 153.4,209.5 132.4,260.4 242.3,297.7" class="ply g6"/><polygon points="153.4,209.5 150.8,208.4 129.7,259.3 132.4,260.4" class="frk"/><polygon points="163.6,202.4 147.8,195.8 144.9,202.8 160.7,209.4" class="prn"/><polygon points="137.4,265.6 121.6,259.0 118.7,266.0 134.5,272.6" class="prn"/><text x="120.1" y="223.5" class="lbl b" text-anchor="middle" >Bin 4</text><text x="120.1" y="236.5" class="dim" text-anchor="middle" >157.5°</text><circle cx="300.0" cy="300.0" r="52.2" class="ply g5"/><polygon points="335.6,293.7 335.2,292.2 334.9,290.7 334.4,289.1 333.9,287.7 333.4,286.2 332.7,284.7 332.0,283.3 331.3,281.9 330.4,280.6 329.6,279.3 328.6,278.0 327.7,276.8 326.6,275.6 325.5,274.5 324.4,273.4 323.2,272.3 322.0,271.4 320.7,270.4 319.4,269.6 318.1,268.7 316.7,268.0 315.3,267.3 313.8,266.6 312.3,266.1 310.9,265.6 309.3,265.1 307.8,264.8 306.3,264.4 304.7,264.2 303.1,264.0 301.6,263.9 300.0,263.9 298.4,263.9 296.9,264.0 295.3,264.2 293.7,264.4 292.2,264.8 290.7,265.1 289.1,265.6 287.7,266.1 286.2,266.6 284.7,267.3 283.3,268.0 281.9,268.7 280.6,269.6 279.3,270.4 278.0,271.4 276.8,272.3 275.6,273.4 274.5,274.5 273.4,275.6 272.3,276.8 271.4,278.0 270.4,279.3 269.6,280.6 268.7,281.9 268.0,283.3 267.3,284.7 266.6,286.2 266.1,287.7 265.6,289.1 265.1,290.7 264.8,292.2 264.4,293.7 279.4,296.4 279.6,295.5 279.8,294.6 280.1,293.7 280.4,292.9 280.7,292.0 281.1,291.2 281.5,290.3 281.9,289.6 282.4,288.8 282.9,288.0 283.4,287.3 284.0,286.6 284.6,285.9 285.2,285.2 285.9,284.6 286.6,284.0 287.3,283.4 288.0,282.9 288.8,282.4 289.6,281.9 290.3,281.5 291.2,281.1 292.0,280.7 292.9,280.4 293.7,280.1 294.6,279.8 295.5,279.6 296.4,279.4 297.3,279.3 298.2,279.2 299.1,279.1 300.0,279.1 300.9,279.1 301.8,279.2 302.7,279.3 303.6,279.4 304.5,279.6 305.4,279.8 306.3,280.1 307.1,280.4 308.0,280.7 308.8,281.1 309.7,281.5 310.4,281.9 311.2,282.4 312.0,282.9 312.7,283.4 313.4,284.0 314.1,284.6 314.8,285.2 315.4,285.9 316.0,286.6 316.6,287.3 317.1,288.0 317.6,288.8 318.1,289.6 318.5,290.3 318.9,291.2 319.3,292.0 319.6,292.9 319.9,293.7 320.2,294.6 320.4,295.5 320.6,296.4" class="zone"/><polygon points="286.7,292.4 313.3,292.4 313.3,265.8 286.7,265.8" class="mark"/><polygon points="269.6,399.8 330.4,399.8 330.4,351.3 269.6,351.3" class="ply g5"/><polygon points="208.8,138.5 220.2,138.5 220.2,115.7 208.8,115.7" class="ply g4"/><polygon points="208.8,238.2 220.2,238.2 220.2,114.8 208.8,114.8" class="ply g4 over"/><polygon points="379.8,138.5 391.2,138.5 391.2,115.7 379.8,115.7" class="ply g4"/><polygon points="379.8,238.2 391.2,238.2 391.2,114.8 379.8,114.8" class="ply g4 over"/><polygon points="203.1,209.8 396.9,209.8 396.9,175.6 203.1,175.6" class="ply g4 over"/><polygon points="282.9,292.4 362.7,292.4 362.7,130.9 282.9,130.9" class="tbd"/><polygon points="241.1,463.4 358.9,463.4 358.9,186.0 241.1,186.0" class="ply g3 over"/><polygon points="280.1,333.2 319.9,333.2 319.9,293.4 280.1,293.4" class="frk"/><circle cx="300.0" cy="421.6" r="4" class="dot"/><circle cx="300.0" cy="300.0" r="3.5" class="mtl"/><line x1="300.0" y1="271.5" x2="414.0" y2="309.5" class="ldr" /><text x="418.0" y="313.5" class="lbl" text-anchor="start" >pick zone r 22–38 mm, 10°–170°</text><line x1="300.0" y1="279.1" x2="186.0" y2="262.0" class="ldr" /><text x="182.0" y="266.0" class="lbl" text-anchor="end" >load mark (0, 22)</text><line x1="300.0" y1="376.0" x2="186.0" y2="414.0" class="ldr" /><text x="182.0" y="418.0" class="lbl" text-anchor="end" >loading shelf</text><line x1="300.0" y1="421.6" x2="414.0" y2="442.5" class="ldr" /><text x="418.0" y="446.5" class="lbl" text-anchor="start" >ext servo axis (carrier at LOAD, dashed)</text><line x1="214.5" y1="127.1" x2="157.5" y2="95.8" class="ldr" /><text x="153.5" y="99.8" class="lbl" text-anchor="end" >camera posts</text><line x1="504.2" y1="300.0" x2="452.0" y2="357.0" class="ldr" /><text x="456.0" y="361.0" class="lbl" text-anchor="start" >gantry post</text><line x1="300.0" y1="300.0" x2="357.0" y2="328.5" class="ldr" /><text x="361.0" y="332.5" class="lbl" text-anchor="start" >yaw axis</text><text x="300.0" y="536.4" class="dim" text-anchor="middle" >FRONT — you stand here</text><text x="300.0" y="73.6" class="dim" text-anchor="middle" >REAR — camera side, +y = LOAD direction (yaw 90°)</text></svg></div>
+      <figcaption>Top view, to scale. All four chutes fan out to the rear half, where the camera looks down. Angles are measured anticlockwise from the +x axis, which points to your right as you face the machine. LOAD (90°) points straight to the rear.</figcaption>
+    </figure>
+  </div>
+
+  <h2 id="parts">Which parts go into which section</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Section</th><th>Plywood (5 mm)</th><th>Printed</th><th>Bought / cut</th></tr></thead>
+      <tbody>
+        <tr><td>Base</td><td>G1 base sheet 460 × 460</td><td>—</td><td>wood glue, pencil, square</td></tr>
+        <tr><td>Table + shelf</td><td>G5, 9 pieces: sorting_disc Ø110, small_foot_plate 70 × 70, table_pedestal_faces 2 × (44 × 120), table_pedestal_sides 2 × (34 × 120), loading_shelf 64 × 51, loading_shelf_legs 2 × (35 × 125)</td><td>load_marker (optional stencil, removed after tracing)</td><td>tape or paint for the 28 × 28 load mark</td></tr>
+        <tr><td>Gantry</td><td>G2 two posts + beam 450 × 66; G7 braces</td><td>—</td><td>clamps, glue</td></tr>
+        <tr><td>Yaw bearing</td><td>two servo uprights (≈ 6 × 36 × 86) on the beam</td><td>bearing_holder 1, shaft_collar 1, horn_adapter 1</td><td>6 mm yaw shaft ≈ 97 mm, M3 × 3 + nut, yaw MG90S + horn</td></tr>
+        <tr><td>Carrier + fork</td><td>G3 carrier plate 292 × 124</td><td>shaft_hub 1, rod_end 2, carriage 1, fork 1</td><td>2 × 6 mm rods 224 mm, M3 × 8, cross-pin Ø2.5–2.7, ≈ 1 mm packing</td></tr>
+        <tr><td>Crank drive</td><td>—</td><td>crank 1, link 1</td><td>ext MG90S + horn, 2 × 3 mm pivot pins ≈ 17 mm</td></tr>
+        <tr><td>Chutes ×4</td><td>G6 chutes, cheeks, support ties, pedestals, hinge posts, aprons</td><td>manual_flap 4, hinge_block 8</td><td>4 × 6 mm flap pins 80 mm, 16 small screws (2.7 mm pilot), elastic or twine</td></tr>
+        <tr><td>Camera frame</td><td>G4 two rear posts, two side rails, crossbar</td><td>phone_jaw 2</td><td>M3 × 4, foam padding, strap, tether, phone</td></tr>
+        <tr><td>Electronics</td><td>—</td><td>—</td><td>ESP32-S3 board, USB data cable, regulated servo supply, switch, wire, terminals, multimeter</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="layout">
+  <nav class="rail" aria-label="Build steps">
+    <div class="progress"><span id="pc">0</span> of <span id="pt">0</span> checks done</div>
+    <div class="bar" aria-hidden="true"><span id="pbar"></span></div>
+    <ol id="railList">
+      <li><a href="#s-inventory">Inventory and test prints <span class="tick"></span></a></li>
+      <li><a href="#s-bench">Electronics on the bench <span class="tick"></span></a></li>
+      <li><a href="#s-base">Base and layout lines <span class="tick"></span></a></li>
+      <li><a href="#s-table">Table and loading shelf <span class="tick"></span></a></li>
+      <li><a href="#s-gantry">Gantry and braces <span class="tick"></span></a></li>
+      <li><a href="#s-yaw">Yaw bearing and servo <span class="tick"></span></a></li>
+      <li><a href="#s-carrier">Carrier, rods and fork <span class="tick"></span></a></li>
+      <li><a href="#s-crank">Crank drive <span class="tick"></span></a></li>
+      <li><a href="#s-chutes">Chutes and flaps <span class="tick"></span></a></li>
+      <li><a href="#s-camera">Camera frame <span class="tick"></span></a></li>
+      <li><a href="#s-wiring">Final wiring <span class="tick"></span></a></li>
+      <li><a href="#s-cal">Calibrate and first picks <span class="tick"></span></a></li>
+      <li><a href="#s-vision">Connect the camera <span class="tick"></span></a></li>
+    </ol>
+    <button class="reset" id="reset" type="button">Clear my ticks</button>
+  </nav>
+
+  <main class="steps">
+
+  <section class="step" id="s-inventory">
+    <header><span class="num">00</span><h2>Inventory and test prints</h2><p class="why">Find out what you actually have before you glue anything. Anything missing changes the order below.</p></header>
+    <div class="bins">
+      <div class="bin wood"><h4>Plywood</h4><ul><li>Which of G1–G7 are cut? Only G5 has been confirmed.</li><li>Is G5 plywood, printed (<code>stl_of_dxf/</code>), or both?</li><li>Measure the real sheet thickness</li></ul></div>
+      <div class="bin print"><h4>Printed: check counts</h4><ul><li>fork 1 · carriage 1 · crank 1 · link 1</li><li>rod_end 2 · bearing_holder 1 · shaft_collar 1</li><li>shaft_hub 1 · horn_adapter 1 · phone_jaw 2</li><li>manual_flap 4 · hinge_block 8</li><li>fit_coupon 1, load_marker 1 (optional)</li></ul></div>
+      <div class="bin buy"><h4>Bought / cut</h4><ul><li>6 mm rod: 2 × 224, 1 × ≈ 97, 4 × 80 mm</li><li>2 × MG90S with original horns and centre screws</li><li>ESP32-S3 board, USB <em>data</em> cable</li><li>Regulated servo supply, switch, wire</li><li>M3 screws, nuts, washers; 3 mm pins; small wood screws</li><li>Calipers, drill and bits, file, clamps, multimeter</li></ul></div>
+    </div>
+    <ol class="do">
+      <li>Lay every printed part out and tick it off against the counts. Note anything broken or missing.</li>
+      <li>Measure the rod diameter at three points along each length, and roll each rod on a flat surface to check it is straight.</li>
+      <li>Push the rod and an M3 screw through the <code>fit_coupon</code> holes. The rod holes are 6.0, 6.2 and 6.4 mm; the screw holes are 3.1 to 3.7 mm. Note which give a slide fit and which a press fit. You will drill the printed bores to match.</li>
+      <li>Measure both MG90S bodies: length, width, height, ear thickness, hole spacing, and where the output shaft sits.</li>
+    </ol>
+    <div class="checks">
+      <label><input type="checkbox" id="c-inv-1"><span>All 22 required printed parts present and undamaged</span></label>
+      <label><input type="checkbox" id="c-inv-2"><span>Rod diameter and straightness measured; fit_coupon results written down</span></label>
+      <label><input type="checkbox" id="c-inv-3"><span>MG90S dimensions written into <code>docs/OPEN_QUESTIONS.md</code> (B8)</span></label>
+    </div>
+  </section>
+
+  <section class="step" id="s-bench">
+    <header><span class="num">01</span><h2>Electronics on the bench</h2><p class="why">Prove the board and both servos work before they are bolted into anything. This is stages 0–3 of <code>docs/BENCH_TEST.md</code>.</p></header>
+    <div class="bins">
+      <div class="bin wood"><h4>Plywood</h4><p class="none">None</p></div>
+      <div class="bin print"><h4>Printed</h4><p class="none">None. Keep the horns off the servos for now.</p></div>
+      <div class="bin buy"><h4>Bought</h4><ul><li>ESP32-S3 + USB data cable</li><li>2 × MG90S, horns removed</li><li>Servo supply at a voltage your servos' datasheet allows</li><li>Switch, wire, screw terminals</li><li>Multimeter</li></ul></div>
+    </div>
+    <figure>
+      <div class="scroll">
+      <svg viewBox="0 0 760 300" class="fig wire" role="img" aria-label="Wiring: the laptop powers the ESP32 over USB. A separate servo supply goes through a switch to both servo power pins. Supply negative, both servo grounds and ESP32 GND are joined. Two ESP32 GPIOs carry the servo signals. Motor power never goes into the ESP32.">
+        <rect x="20" y="30" width="130" height="60" rx="6" class="box"/><text x="85" y="57" text-anchor="middle" class="b">Laptop</text><text x="85" y="75" text-anchor="middle" class="dim">run_sorter.py</text>
+        <rect x="250" y="20" width="170" height="130" rx="6" class="box"/><text x="335" y="44" text-anchor="middle" class="b">ESP32-S3</text>
+        <text x="410" y="84" text-anchor="end" class="dim">GPIO4 (yaw)*</text><text x="410" y="108" text-anchor="end" class="dim">GPIO5 (ext)*</text><text x="410" y="138" text-anchor="end" class="dim">GND</text>
+        <text x="262" y="70" class="dim">USB</text>
+        <line x1="150" y1="60" x2="250" y2="66" class="wusb"/><text x="200" y="52" text-anchor="middle" class="dim">USB data + 5 V</text>
+        <rect x="20" y="190" width="150" height="70" rx="6" class="box"/><text x="95" y="216" text-anchor="middle" class="b">Servo supply</text><text x="95" y="234" text-anchor="middle" class="dim">regulated, MG90S-rated</text><text x="40" y="252" class="dim">+</text><text x="150" y="252" class="dim">−</text>
+        <rect x="215" y="200" width="70" height="34" rx="6" class="box"/><text x="250" y="222" text-anchor="middle" class="dim">switch</text>
+        <rect x="560" y="40" width="170" height="60" rx="6" class="box"/><text x="645" y="64" text-anchor="middle" class="b">Yaw MG90S</text><text x="645" y="82" text-anchor="middle" class="dim">signal · V+ · GND</text>
+        <rect x="560" y="150" width="170" height="60" rx="6" class="box"/><text x="645" y="174" text-anchor="middle" class="b">Ext MG90S</text><text x="645" y="192" text-anchor="middle" class="dim">signal · V+ · GND</text>
+        <path d="M44 190 V180 H190 V217 H215" class="wpos"/>
+        <path d="M285 217 H500 V88 H560 M500 198 H560" class="wpos"/>
+        <path d="M150 260 V280 H520 V96 H560 M520 206 H560 M420 135 H470 V280" class="wgnd"/>
+        <path d="M420 80 H460 V60 H560 M420 104 H480 V170 H560" class="wsig"/>
+        <text x="330" y="212" class="dim">motor +</text><text x="330" y="294" class="dim">common ground</text><text x="490" y="54" class="dim">signal</text>
+        <line x1="296" y1="160" x2="316" y2="180" class="xmark"/><line x1="316" y1="160" x2="296" y2="180" class="xmark"/>
+        <text x="324" y="176" class="dim">never join motor + to ESP32 5V / 3V3</text>
+      </svg>
+      </div>
+      <figcaption>Motor current never passes through the ESP32, the breadboard rails or the jumper wires. *GPIO4 and GPIO5 are placeholders in <code>firmware/src/config.h</code>. Check your board's pinout and change them before wiring. Check each servo's wire colours against its own datasheet.</figcaption>
+    </figure>
+    <ol class="do">
+      <li>Motors unplugged. Connect only the USB cable, then upload the firmware: <code>cd firmware &amp;&amp; pio run -e esp32s3 -t upload</code>.</li>
+      <li>Open one shell session and keep it open. Reopening the port can reset the board.<pre>python3 host/sorter_host.py --port /dev/cu.usbmodemXXXX shell
+PING        → READY fw=0.1.0 state=DISARMED</pre></li>
+      <li>Measure the supply output and polarity with the multimeter before connecting any servo.</li>
+      <li>Wire the common ground and the switched motor positive as in the drawing. Connect one servo, horn off, and move it with small <code>PULSE</code> steps from neutral. Then test the second servo, then both together.</li>
+      <li>For each servo, note the pulse where it starts to strain at each end, and which way the horn turns as the pulse increases.</li>
+    </ol>
+    <div class="checks">
+      <label><input type="checkbox" id="c-bench-1"><span>Board answers <code>PING</code> with <code>READY … state=DISARMED</code></span></label>
+      <label><input type="checkbox" id="c-bench-2"><span>Supply voltage and polarity measured; voltage is within the MG90S datasheet range</span></label>
+      <label><input type="checkbox" id="c-bench-3"><span>Both servos move on PULSE; end-stop pulses and directions written down (B6, B7)</span></label>
+    </div>
+  </section>
+
+  <section class="step" id="s-base">
+    <header><span class="num">02</span><h2>Base and layout lines</h2><p class="why">Every later part is placed from the yaw axis and the LOAD direction, so draw them first.</p></header>
+    <div class="bins">
+      <div class="bin wood"><h4>Plywood</h4><ul><li>G1 base sheet 460 × 460 × 5</li></ul></div>
+      <div class="bin print"><h4>Printed</h4><p class="none">None</p></div>
+      <div class="bin buy"><h4>Bought</h4><ul><li>Pencil, steel rule, square, protractor</li></ul></div>
+    </div>
+    <ol class="do">
+      <li>Mark the exact centre of the sheet. This point is the yaw axis, (0, 0).</li>
+      <li>Choose the front edge, where you will stand. Draw the +y line from the centre straight to the rear edge. This is the LOAD direction, 90°.</li>
+      <li>Draw rays at 22.5°, 67.5°, 112.5° and 157.5°, measured anticlockwise from the +x line (to your right). These are the chute centre lines for bins 1–4.</li>
+      <li>Mark the gantry post centres at x = ±215 mm on the x line, and the camera post centres at x = ±90, y ≈ 182 mm.</li>
+    </ol>
+    <div class="checks">
+      <label><input type="checkbox" id="c-base-1"><span>Centre, +y line, four bin rays and post positions are marked</span></label>
+    </div>
+  </section>
+
+  <section class="step" id="s-table">
+    <header><span class="num">03</span><h2>Table and loading shelf (G5)</h2><p class="why">The fixed table is what the part slides across. Its top must be flat and level at z 140 mm.</p></header>
+    <div class="bins">
+      <div class="bin wood"><h4>Plywood · G5, 9 pieces</h4><ul><li>small_foot_plate 70 × 70</li><li>table_pedestal_faces 2 × (44 × 120)</li><li>table_pedestal_sides 2 × (34 × 120)</li><li>sorting_disc Ø110</li><li>loading_shelf 64 × 51</li><li>loading_shelf_legs 2 × (35 × 125)</li></ul></div>
+      <div class="bin print"><h4>Printed</h4><ul><li>load_marker (optional tracing stencil)</li></ul></div>
+      <div class="bin buy"><h4>Bought</h4><ul><li>Wood glue, clamps, straightedge</li><li>Green tape or paint for the load mark</li></ul></div>
+    </div>
+    <ol class="do">
+      <li>Glue the foot plate centred on the yaw-axis mark.</li>
+      <li>Build the pedestal as a 44 × 44 mm box: the two 44 mm faces with the two 34 mm sides between them. Check it is square, then glue it centred on the foot plate.</li>
+      <li>Glue the disc centred on the pedestal. Its top should be at about 140 mm above the base underside. Check it with a straightedge: the fork runs only 0.25 mm above it, so any bump or warp will catch.</li>
+      <li>Fit the loading shelf at the front, between y = −105 and −54, on its two legs. Its top must be flush with the disc and butt against its edge with no step.</li>
+      <li>Mark the load target: a 28 × 28 mm square outline centred 22 mm behind the disc centre, at (0, 22). Trace it with <code>load_marker</code> if you like, then <b>take the stencil off</b>. The mark must be flat paint or tape, never a raised edge.</li>
+    </ol>
+    <div class="checks">
+      <label><input type="checkbox" id="c-table-1"><span>Disc top is flat and level, about 140 mm above the base underside</span></label>
+      <label><input type="checkbox" id="c-table-2"><span>Shelf is flush with the disc; load mark is at (0, 22) and lies flat</span></label>
+    </div>
+  </section>
+
+  <section class="step" id="s-gantry">
+    <header><span class="num">04</span><h2>Gantry and braces (G2, G7)</h2><p class="why">The beam holds the yaw shaft exactly above the disc centre.</p></header>
+    <div class="bins">
+      <div class="bin wood"><h4>Plywood</h4><ul><li>G2 two posts (20 × 66 footprint)</li><li>G2 beam 450 × 66, with a centre hole and a 40 × 24 notch</li><li>G7 braces, per the cutting sheet</li></ul></div>
+      <div class="bin print"><h4>Printed</h4><p class="none">None</p></div>
+      <div class="bin buy"><h4>Bought</h4><ul><li>Glue, clamps, square, plumb line or long square</li></ul></div>
+    </div>
+    <ol class="do">
+      <li>Stand the two posts on their marks at x = ±215, square to the base, and brace them with G7 as the cutting sheet shows.</li>
+      <li>Glue the beam on top of the posts, with its top at about 292 mm. The notch points towards the load target.</li>
+      <li>Before the glue sets, drop a plumb line through the beam's centre hole. It must land on the disc centre. Shift the beam until it does.</li>
+      <li>Clamp it flat and let the glue cure fully before loading the beam.</li>
+    </ol>
+    <div class="checks">
+      <label><input type="checkbox" id="c-gantry-1"><span>Beam hole is directly above the disc centre (plumb line) and the beam is level</span></label>
+      <label><input type="checkbox" id="c-gantry-2"><span>Glue fully cured; gantry doesn't rack when pushed sideways</span></label>
+    </div>
+  </section>
+
+  <section class="step" id="s-yaw">
+    <header><span class="num">05</span><h2>Yaw bearing and servo</h2><p class="why">A printed sleeve guides the 6 mm yaw shaft, and a split collar on top of it carries the carrier. The yaw servo only turns the shaft; it must not hold the weight.</p></header>
+    <div class="bins">
+      <div class="bin wood"><h4>Plywood</h4><ul><li>Two servo uprights ≈ 6 × 36 × 86, at x = −28 and +48 on the beam</li></ul></div>
+      <div class="bin print"><h4>Printed</h4><ul><li>bearing_holder 1</li><li>shaft_collar 1</li><li>horn_adapter 1</li></ul></div>
+      <div class="bin buy"><h4>Bought</h4><ul><li>6 mm yaw shaft ≈ 97 mm (trim after fitting)</li><li>M3 × 2 for the holder; M3 bolt + nut for the collar</li><li>Yaw MG90S + original horn and screws</li></ul></div>
+    </div>
+    <ol class="do">
+      <li>Drill the holder's sleeve to the slide-fit size from your coupon test. Screw it to the beam top with 2 × M3, flange down and sleeve up, centred on the beam hole.</li>
+      <li>Push the shaft down through the sleeve. It should turn freely with no wobble.</li>
+      <li>Slide the collar onto the shaft above the sleeve. Leave its M3 loose for now: you set the height in step 06.</li>
+      <li>Fit the horn_adapter to the top of the shaft. Its cross-hole (Ø2.5) takes a pin through the shaft.</li>
+      <li>Fit the two uprights and a servo bracket so the yaw servo's output sits on the shaft axis, then screw its horn to the adapter (4 holes, Ø2.4 on an 8 mm radius).</li>
+    </ol>
+    <div class="note"><b>Not designed yet: the MG90S bracket.</b> The uprights and their spacing come from the standard-servo placeholder. Measure your MG90S and design a bracket that holds it coaxial with the shaft. Don't scale the whole mechanism to fit.</div>
+    <div class="checks">
+      <label><input type="checkbox" id="c-yaw-1"><span>Shaft turns freely in the sleeve, no wobble</span></label>
+      <label><input type="checkbox" id="c-yaw-2"><span>Yaw servo output is on the shaft axis; the horn is coupled without bending the shaft</span></label>
+    </div>
+  </section>
+
+  <section class="step" id="s-carrier">
+    <header><span class="num">06</span><h2>Carrier, rods and fork (G3)</h2><p class="why">The carrier plate turns with the shaft. Under it, two rods guide the carriage, and the open U-shaped fork on the carriage sweeps the part.</p></header>
+    <div class="bins">
+      <div class="bin wood"><h4>Plywood</h4><ul><li>G3 carrier plate 292 × 124: camera window 66 × 42, link slot 32 × 30, servo cutout, centre hole, hub holes, rod-end holes at x = −100 / +112, y = ±32</li></ul></div>
+      <div class="bin print"><h4>Printed</h4><ul><li>shaft_hub 1</li><li>rod_end 2</li><li>carriage 1</li><li>fork 1</li></ul></div>
+      <div class="bin buy"><h4>Bought</h4><ul><li>2 × 6 mm guide rods 224 mm</li><li>M3: 4 for the hub, 4 for the rod ends, 2 for the fork</li><li>Cross-pin or screw Ø2.5–2.7 for the hub</li><li>≈ 1 mm packing: the CAD plate is 6 mm, yours is 5</li></ul></div>
+    </div>
+    <ol class="do">
+      <li>Bolt the shaft_hub to the top of the carrier with 4 × M3 (holes at x = −16 / 0, y = ±13), centred over the shaft hole.</li>
+      <li>Drill the two carriage bores until the carriage slides freely on the rods. Don't force it: the ext servo has very little torque.</li>
+      <li>Bolt one rod_end under the carrier, thread both rods through it, slide the carriage on, then bolt the second rod_end. The rods sit 48 mm apart and about 55 mm above the table.</li>
+      <li>Bolt the fork's rear fin to the carriage bracket with 2 × M3. The fork's open end faces away from the crank.</li>
+      <li>Hang the assembly: push the yaw shaft into the hub and pin it through the 2.7 mm cross-hole. Raise or lower the carrier until the fork bottom clears the disc by 0.25 mm (about two or three sheets of paper), then tighten the collar.</li>
+    </ol>
+    <div class="checks">
+      <label><input type="checkbox" id="c-car-1"><span>Carriage slides end to end on the rods when pushed with one finger</span></label>
+      <label><input type="checkbox" id="c-car-2"><span>Fork clears the disc everywhere by about 0.25 mm; no rubbing as you turn the carrier by hand from 10° to 170°</span></label>
+      <label><input type="checkbox" id="c-car-3"><span>The collar holds the carrier's weight; the yaw servo isn't loaded vertically</span></label>
+    </div>
+  </section>
+
+  <section class="step" id="s-crank">
+    <header><span class="num">07</span><h2>Crank drive</h2><p class="why">The ext servo turns a 52 mm crank. A 110 mm link from the crank pushes the carriage along the rods.</p></header>
+    <div class="bins">
+      <div class="bin wood"><h4>Plywood</h4><p class="none">None (the servo hangs through the G3 cutout)</p></div>
+      <div class="bin print"><h4>Printed</h4><ul><li>crank 1 (52 mm pin to axis)</li><li>link 1 (110 mm pin to pin)</li></ul></div>
+      <div class="bin buy"><h4>Bought</h4><ul><li>Ext MG90S + original horn and screws</li><li>2 × 3 mm pivot pins ≈ 17 mm (holes are 3.3 mm)</li></ul></div>
+    </div>
+    <figure>
+      <div class="scroll"><svg viewBox="0 0 820 380" role="img" aria-label="Top view of the crank-slider drive in its three CAD poses: at crank 165 degrees the fork back is 35 mm behind the yaw axis, at 93 degrees it is over the axis, at 15 degrees it is 65 mm forward." class="fig crankfig"><rect x="256.0" y="131.0" width="176.0" height="6.0" class="ply g5" /><line x1="139.2" y1="70.0" x2="58.8" y2="48.5" class="crank" /><line x1="58.8" y1="48.5" x2="233.5" y2="70.0" class="link" /><rect x="287.9" y="36.4" width="67.2" height="67.2" class="frk" /><line x1="233.5" y1="70.0" x2="287.9" y2="70.0" class="ldr" /><circle cx="139.2" cy="70.0" r="3" class="dot"/><circle cx="58.8" cy="48.5" r="3" class="dot"/><circle cx="233.5" cy="70.0" r="3" class="dot"/><line x1="344.0" y1="25.0" x2="344.0" y2="110.0" class="axis" /><text x="139.2" y="116.0" class="lbl b" text-anchor="middle" >LOAD · crank 165°</text><text x="536.0" y="74.0" class="lbl" text-anchor="start" >fork back −35 mm (parked)</text><rect x="256.0" y="241.0" width="176.0" height="6.0" class="ply g5" /><line x1="139.2" y1="180.0" x2="134.4" y2="96.9" class="crank" /><line x1="134.4" y1="96.9" x2="289.6" y2="180.0" class="link" /><rect x="344.0" y="146.4" width="67.2" height="67.2" class="frk" /><line x1="289.6" y1="180.0" x2="344.0" y2="180.0" class="ldr" /><circle cx="139.2" cy="180.0" r="3" class="dot"/><circle cx="134.4" cy="96.9" r="3" class="dot"/><circle cx="289.6" cy="180.0" r="3" class="dot"/><line x1="344.0" y1="135.0" x2="344.0" y2="220.0" class="axis" /><text x="139.2" y="226.0" class="lbl b" text-anchor="middle" >CAPTURE · crank 93.28°</text><text x="536.0" y="184.0" class="lbl" text-anchor="start" >fork back 0 mm (over yaw axis)</text><rect x="256.0" y="351.0" width="176.0" height="6.0" class="ply g5" /><line x1="139.2" y1="290.0" x2="219.6" y2="268.5" class="crank" /><line x1="219.6" y1="268.5" x2="394.2" y2="290.0" class="link" /><rect x="448.6" y="256.4" width="67.2" height="67.2" class="frk" /><line x1="394.2" y1="290.0" x2="448.6" y2="290.0" class="ldr" /><circle cx="139.2" cy="290.0" r="3" class="dot"/><circle cx="219.6" cy="268.5" r="3" class="dot"/><circle cx="394.2" cy="290.0" r="3" class="dot"/><line x1="344.0" y1="245.0" x2="344.0" y2="330.0" class="axis" /><text x="139.2" y="336.0" class="lbl b" text-anchor="middle" >PUSH · crank 15°</text><text x="536.0" y="294.0" class="lbl" text-anchor="start" >fork back +65 mm (part pushed off)</text><text x="344.0" y="22.0" class="dim" text-anchor="middle" >yaw axis</text><text x="139.2" y="22.0" class="dim" text-anchor="middle" >ext servo axis</text></svg></div>
+      <figcaption>Top view in the carrier's own frame, to scale. The crank angle sets where the fork back sits relative to the yaw axis. The firmware never turns yaw while the fork back is more than 25 mm forward.</figcaption>
+    </figure>
+    <div class="poses">
+      <div class="pose"><b>LOAD · 165°</b>Fork parked. <span class="mono">back −35.05 mm</span></div>
+      <div class="pose"><b>CAPTURE · ≈ 93°</b>Fork back over the yaw axis. <span class="mono">back 0 mm</span></div>
+      <div class="pose"><b>PUSH · 15°</b>Part pushed into the chute. <span class="mono">back +65.4 mm</span></div>
+    </div>
+    <ol class="do">
+      <li>Mount the ext servo through the carrier cutout at x = −128 mm (local), output pointing down. <b>The MG90S mount needs adapting here too.</b> The crank axis must stay 128 mm from the yaw axis, or the CAD numbers in <code>kinematics.h</code> change.</li>
+      <li>Screw the crank to the servo's own horn (4 holes, Ø2.4 on an 8 mm radius). Leave the horn off the servo for now.</li>
+      <li>Pin the link to the crank pin, and to the carriage pivot 34 mm behind the fork back.</li>
+      <li>With the servo unpowered, turn the crank by hand from 165° to 15° and back. Check the three positions above with a rule.</li>
+      <li>Fit the horn onto the servo at LOAD only during calibration (stage 4 of <code>BENCH_TEST.md</code>). Couple one motor at a time, with the carrier supported.</li>
+    </ol>
+    <div class="checks">
+      <label><input type="checkbox" id="c-crank-1"><span>Hand-turning the crank moves the fork smoothly through its full travel, no binding at either end</span></label>
+      <label><input type="checkbox" id="c-crank-2"><span>Fork-back positions at 165°, ≈ 93° and 15° measured and written into OPEN_QUESTIONS (D1–D4)</span></label>
+    </div>
+  </section>
+
+  <section class="step" id="s-chutes">
+    <header><span class="num">08</span><h2>Chutes and flaps (G6) · build one first</h2><p class="why">Each chute catches a part pushed off the table edge and slides it out to a hand-opened flap.</p></header>
+    <div class="bins">
+      <div class="bin wood"><h4>Plywood · per chute</h4><ul><li>Chute floor and cheeks (42 mm wide at the inlet, 58 mm at the outlet, 122 mm long)</li><li>2 support pedestals ≈ 8 × 36</li><li>36 mm support ties</li><li>2 hinge posts ≈ 28 × 12</li><li>Pickup apron 35 × 70</li></ul></div>
+      <div class="bin print"><h4>Printed · per chute</h4><ul><li>manual_flap 1</li><li>hinge_block 2</li></ul></div>
+      <div class="bin buy"><h4>Bought · per chute</h4><ul><li>6 mm flap pin 80 mm</li><li>4 small screws into the hinge posts (2.7 mm holes)</li><li>Elastic band or twine latch</li></ul></div>
+    </div>
+    <ol class="do">
+      <li>Build one chute on the bin 2 ray (67.5°). The inlet starts at r = 57 mm, 2 mm past the disc edge, about 8 mm below the table top (z 132). It drops 84 mm over its 122 mm length, to z ≈ 48 at r = 179.</li>
+      <li>Support it on two pedestals at r ≈ 75 and r ≈ 156. Fit the 36 mm support ties <b>beside the outer ends of the cheeks</b>, not inside the 26 mm gap between them.</li>
+      <li>Glue a hinge post on each side of the outlet. Screw a hinge_block to each post, then fit the manual_flap between the blocks on its 80 mm pin. The flap hangs vertical when closed and swings outward and down when you open it.</li>
+      <li>Fit an elastic or twine latch through the hole at the top of the flap, and the apron outside the chute end.</li>
+      <li>Test with your real parts: push one off the disc edge by hand along the bin ray. It should drop in, slide down and stop at the closed flap. Only then build the other three.</li>
+    </ol>
+    <div class="checks">
+      <label><input type="checkbox" id="c-chute-1"><span>Chute 2 works with real parts: no snag at the inlet, the part reaches the flap</span></label>
+      <label><input type="checkbox" id="c-chute-2"><span>All four chutes built on their rays; the fork clears every chute rim as the carrier turns</span></label>
+    </div>
+  </section>
+
+  <section class="step" id="s-camera">
+    <header><span class="num">09</span><h2>Camera frame (G4)</h2><p class="why">The phone looks straight down at the load mark from about 280 mm above the table. The front stays open for your hands.</p></header>
+    <div class="bins">
+      <div class="bin wood"><h4>Plywood</h4><ul><li>2 rear posts ≈ 12 × 24, up to z 420</li><li>2 side rails ≈ 12 × 130</li><li>Crossbar 204 × 36</li></ul></div>
+      <div class="bin print"><h4>Printed</h4><ul><li>phone_jaw 2</li></ul></div>
+      <div class="bin buy"><h4>Bought</h4><ul><li>M3 × 4 for the jaws</li><li>Foam padding, strap, tether cord</li><li>Phone (S26 Ultra; measure it with its case)</li></ul></div>
+    </div>
+    <ol class="do">
+      <li>Stand the posts at x = ±90, y ≈ 170–194. Run the side rails forward from y 195 to y 65, and glue the crossbar across between y 95 and 131.</li>
+      <li>Load-test the frame with a dummy weight about the phone's mass before trusting it with the phone.</li>
+      <li>Screw on the two jaws, add padding, and fit a strap and a tether. The crossbar should touch only the phone's lower half, so the camera end sits in open air.</li>
+      <li>With the carrier at LOAD, slide the phone until the rear camera lens is directly above the load mark at (0, 22). The CAD's 24 mm lens offset is a guess.</li>
+      <li>Take a test photo. Check the whole pick zone is visible through the carrier's 66 × 42 mm window and isn't covered by the app's watermark (OPEN_QUESTIONS F3, F7).</li>
+    </ol>
+    <div class="checks">
+      <label><input type="checkbox" id="c-cam-1"><span>Frame holds the dummy weight without sagging; phone is tethered</span></label>
+      <label><input type="checkbox" id="c-cam-2"><span>Test photo shows the load mark and the whole pick zone through the carrier window</span></label>
+    </div>
+  </section>
+
+  <section class="step" id="s-wiring">
+    <header><span class="num">10</span><h2>Final wiring and cable loop</h2><p class="why">The ext servo turns with the carrier, so its cable needs slack that can't snag.</p></header>
+    <div class="bins">
+      <div class="bin wood"><h4>Plywood</h4><p class="none">Mount the board and supply on the base or a gantry post</p></div>
+      <div class="bin print"><h4>Printed</h4><p class="none">None</p></div>
+      <div class="bin buy"><h4>Bought</h4><ul><li>Cable ties, adhesive cable clips</li><li>Servo extension lead if needed</li></ul></div>
+    </div>
+    <ol class="do">
+      <li>Fix the ESP32 and the supply to parts that don't move. Put the motor-power switch where you can reach it from the front.</li>
+      <li>Run the ext servo cable from the carrier up alongside the shaft, with one loose loop above the carrier.</li>
+      <li>With power off, turn the carrier by hand from 10° to 170° and back. The cable must not pull tight, rub the fork, or reach the camera's view.</li>
+    </ol>
+    <div class="checks">
+      <label><input type="checkbox" id="c-wire-1"><span>Full yaw sweep by hand with no cable tug or snag</span></label>
+      <label><input type="checkbox" id="c-wire-2"><span>Motor switch reachable; common ground checked with the multimeter</span></label>
+    </div>
+  </section>
+
+  <section class="step" id="s-cal">
+    <header><span class="num">11</span><h2>Calibrate and first picks</h2><p class="why">Stages 4–7 of <code>docs/BENCH_TEST.md</code>. Go slowly. The servos have no position feedback, so a jam looks the same as success.</p></header>
+    <div class="bins">
+      <div class="bin wood"><h4>Plywood</h4><p class="none">None</p></div>
+      <div class="bin print"><h4>Printed</h4><p class="none">None</p></div>
+      <div class="bin buy"><h4>Bought</h4><ul><li>A few real test parts, ≤ 28 × 28 mm</li><li>Steel rule, protractor</li></ul></div>
+    </div>
+    <ol class="do">
+      <li>Fit the horns at LOAD, then calibrate both axes with two points each and save them:
+<pre>CAL yaw &lt;µs at 90°&gt; 90 &lt;µs at 22.5°&gt; 22.5
+CAL ext &lt;µs at 165°&gt; 165 &lt;µs at 15°&gt; 15
+CAL?</pre></li>
+      <li>Test free mechanics first, with the carrier supported, then each axis under real load. If a servo stalls, gets hot or can't finish its travel, reduce friction or load. <b>Don't raise the voltage.</b></li>
+      <li>Run manual picks at known positions with no camera, for example a part at (0, 30) into bin 2:
+<pre>ARM
+PICK 1 0 30 2   → ACK 1 · PHASE … · DONE 1</pre></li>
+      <li>Copy any speed settings that work into <code>firmware/src/config.h</code>. <code>SET</code> values are lost on reboot.</li>
+    </ol>
+    <div class="checks">
+      <label><input type="checkbox" id="c-cal-1"><span>Both axes calibrated (<code>STATUS</code> shows cal_yaw=saved cal_ext=saved)</span></label>
+      <label><input type="checkbox" id="c-cal-2"><span>Manual picks land in all four bins with no stall or overheating</span></label>
+    </div>
+  </section>
+
+  <section class="step" id="s-vision">
+    <header><span class="num">12</span><h2>Connect the camera</h2><p class="why">Attach recognition only after the motion works. See <code>docs/VISION.md</code> for the full workflow.</p></header>
+    <div class="bins">
+      <div class="bin wood"><h4>Plywood</h4><p class="none">None</p></div>
+      <div class="bin print"><h4>Printed</h4><p class="none">None</p></div>
+      <div class="bin buy"><h4>Bought</h4><ul><li>4 reference marks on the table, positions measured in mm</li></ul></div>
+    </div>
+    <ol class="do">
+      <li>Map pixels to table millimetres: <code>python run_sorter.py calibrate --points config/calibration_points.json</code>, then check it at extra spots with <code>map --pixel U V</code>.</li>
+      <li>Teach each category and its bin: <code>python run_sorter.py teach --label resistor --bin 1 --count 5</code>.</li>
+      <li>Run live: <code>python run_sorter.py run --execute --port /dev/cu.usbmodemXXXX</code>, and type <code>ARM</code> when asked.</li>
+      <li>Place <b>one part at a time</b>. Avoid r &lt; 29 mm near the sides (φ &lt; 35° or &gt; 145°), where the parked fork sits; the planner refuses parts there.</li>
+    </ol>
+    <div class="checks">
+      <label><input type="checkbox" id="c-vis-1"><span>Mapping error ≤ 2 mm at independent test spots</span></label>
+      <label><input type="checkbox" id="c-vis-2"><span>A full camera-driven cycle: photo → classify → pick → removal seen in the next photo</span></label>
+    </div>
+  </section>
+
+  </main>
+</div>
+
+<footer>
+  <p>Sources: <code>four_bin_sorter_v2.scad</code> (geometry), <code>CONNECTIONS-UPDATED-CONTEXT.md</code> (28 Nov 2026: hardware, groups, counts and build order), <code>docs/BENCH_TEST.md</code> and <code>docs/VISION.md</code> in the AutoSorter repo. Drawings are generated from the CAD numbers at LOAD. Real parts will differ; measure and record them in <code>docs/OPEN_QUESTIONS.md</code>.</p>
+</footer>
+</div>
+
+<script>
+(function () {
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.checks input[type=checkbox]'));
+  var KEY = 'autosorter-build-ticks';
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+  boxes.forEach(function (b) { if (saved[b.id]) b.checked = true; });
+  function update() {
+    var done = 0, state = {};
+    boxes.forEach(function (b) { if (b.checked) { done++; state[b.id] = 1; } });
+    document.getElementById('pc').textContent = done;
+    document.getElementById('pt').textContent = boxes.length;
+    document.getElementById('pbar').style.width = (boxes.length ? 100 * done / boxes.length : 0) + '%';
+    document.querySelectorAll('#railList a').forEach(function (a) {
+      var sec = document.querySelector(a.getAttribute('href'));
+      if (!sec) return;
+      var own = sec.querySelectorAll('.checks input');
+      var n = 0; own.forEach(function (b) { if (b.checked) n++; });
+      a.querySelector('.tick').textContent = n + '/' + own.length;
+      a.classList.toggle('done', own.length > 0 && n === own.length);
+    });
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  boxes.forEach(function (b) { b.addEventListener('change', update); });
+  document.getElementById('reset').addEventListener('click', function () {
+    boxes.forEach(function (b) { b.checked = false; });
+    update();
+  });
+  update();
+})();
+</script>
+
+</html>

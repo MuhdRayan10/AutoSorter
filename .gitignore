@@ -14,3 +14,6 @@ config/calibration.json
 captures/*
 !captures/.gitkeep
 firmware/test/vesp/out/
+
+# presentation simulator build + traces
+demo/out/

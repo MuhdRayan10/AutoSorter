@@ -13,3 +13,4 @@ models/
 config/calibration.json
 captures/*
 !captures/.gitkeep
+firmware/test/vesp/out/

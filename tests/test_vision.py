@@ -439,6 +439,24 @@ class TeachingWorkflowTests(unittest.TestCase):
             self.assertEqual(pipeline.bins["bolt"], 2)
             self.assertEqual(serial.sent[-1], "STOP")
 
+    def test_session_can_start_from_halted(self):
+        # Every session STOPs on exit, so the next one starts from HALTED;
+        # ARM from HALTED makes the firmware home slowly before "OK ARMED".
+        import run_sorter
+
+        def firmware(line):
+            if line == "PING":
+                return ["READY fw=0.1.0 state=HALTED"]
+            if line == "STATUS":
+                return ["STATUS state=HALTED at_load=0 cal_yaw=saved cal_ext=saved last_id=3"]
+            return ["OK ARMED"] if line == "ARM" else []
+        serial = FakeSerial(firmware)
+        sorter = sh.Sorter(serial, echo=lambda *_: None)
+        with patch("builtins.input", return_value="ARM") as asked:
+            run_sorter.arm_session(sorter)
+        self.assertIn("returns it slowly to LOAD", asked.call_args[0][0])
+        self.assertEqual(serial.sent[-1], "ARM")
+
 
 if __name__ == "__main__":
     unittest.main()

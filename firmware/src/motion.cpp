@@ -75,6 +75,8 @@ void Axis::detach() {
   }
   pwmDetach(pin_);
   attached_ = false;
+  pinMode(pin_, OUTPUT);  // a detached pin must not float: hold the servo input LOW
+  digitalWrite(pin_, LOW);
 }
 
 double Axis::degToUs(double deg) const {

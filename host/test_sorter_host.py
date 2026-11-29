@@ -154,6 +154,19 @@ class FakeSerial:
         return (self.rx.pop(0) + "\n").encode() if self.rx else b""
 
 
+class StaleReplies(unittest.TestCase):
+    def test_command_discards_unread_replies(self):
+        # A STOP whose "OK HALTED" nobody read must not answer the next command.
+        class Waiting(FakeSerial):
+            @property
+            def in_waiting(self):
+                return len(self.rx)
+        ser = Waiting(lambda l: ["STATUS state=HALTED"] if l == "STATUS" else ["OK HALTED"])
+        s = h.Sorter(ser, echo=lambda *_: None)
+        s.send("STOP")
+        self.assertEqual(s.command("STATUS"), "STATUS state=HALTED")
+
+
 class SendPick(unittest.TestCase):
     def test_done(self):
         def fw(line):

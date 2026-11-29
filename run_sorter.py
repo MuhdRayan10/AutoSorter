@@ -49,13 +49,18 @@ def save_report(scene, image, output):
 
 def arm_session(sorter):
     ready = tokens(sorter.ping(), "READY")
-    if ready.get("state") not in ("DISARMED", "ARMED"):
+    # HALTED is what every previous session leaves behind (it STOPs on exit);
+    # the firmware's ARM-from-HALTED homes slowly, so it is a normal start state.
+    if ready.get("state") not in ("DISARMED", "ARMED", "HALTED"):
         raise MotionError("ESP32 is not idle; inspect/recover with the existing host shell first")
     status = tokens(sorter.command("STATUS"), "STATUS")
     if status.get("cal_yaw") != "saved" or status.get("cal_ext") != "saved":
         raise MotionError("Calibrate both servo axes with the existing bench workflow before live sorting")
-    instruction = ("With motors disarmed, place the mechanism at LOAD. Check that the table and push paths are clear. "
-                   if ready["state"] == "DISARMED" else "Check that the mechanism is at LOAD and the table and push paths are clear. ")
+    instruction = {
+        "DISARMED": "With motors disarmed, place the mechanism at LOAD. Check that the table and push paths are clear. ",
+        "HALTED": "The ESP32 is HALTED. ARM first returns it slowly to LOAD (fork retracts, then yaw turns). "
+                  "Check that the table and push paths are clear. ",
+    }.get(ready["state"], "Check that the mechanism is at LOAD and the table and push paths are clear. ")
     if input(instruction + "Type ARM to start this session: ").strip() != "ARM":
         raise MotionError("Arming cancelled")
     if sorter.command("ARM", timeout=30) != "OK ARMED":
@@ -123,7 +128,12 @@ def run_live(pipeline, port, output):
         sorter.send("STOP")
         print(str(exc))
         if input("Inspect the mechanism. Type HOME to return to LOAD, or Enter to leave it stopped: ").strip() == "HOME":
-            print(sorter.command("HOME", timeout=30) or "No HOME acknowledgement; inspect before restarting")
+            # HOME sends no immediate reply, only "OK HOME_DONE" when finished;
+            # wait for that so the STOP below cannot cut the homing short.
+            sorter.drain()
+            sorter.send("HOME")
+            done = sorter.wait_for(lambda l: l == "OK HOME_DONE" or l.startswith(("ERR", "FAULT")), 30)
+            print(done or "No HOME acknowledgement; inspect before restarting")
         return 1
     finally:
         try:

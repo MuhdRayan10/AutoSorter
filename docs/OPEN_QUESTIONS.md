@@ -109,6 +109,14 @@ Tuned speeds after Stage 6 and 7 (`SET` values are lost on reboot; copy the good
 | G7 | Classifier approach: classic CV, a small trained model, or a vision API? Offline required? | |
 | G8 | How is success confirmed (next photo shows an empty table, or a human looks)? | |
 
+Simulation result for G5/G6, using the CAD geometry and a 4 × 4 mm part:
+
+- **One part** anywhere in the pick zone can be picked 90% of the time.
+- **Two parts** can be picked only about 12% of the time, because the laptop's collision check is cautious.
+- Parts at r < 29 mm near the sides (φ < 35° or > 145°) are refused with `parked_fork_occupied`.
+
+So for the demo, place one part at a time, away from the low-r sides.
+
 ## H. Software decisions I made by default (change if you disagree)
 
 | # | Default chosen | Alternative |
@@ -125,7 +133,8 @@ Tuned speeds after Stage 6 and 7 (`SET` values are lost on reboot; copy the good
 
 ## I. Verification still to do
 
-- [ ] `pio run -e esp32s3` builds (PlatformIO was not installed, so this has never been done).
+- [x] `pio run -e esp32s3` builds. Done on 29 Nov 2026 with platform espressif32 8.0.0 and Arduino core 3.3.12. There were no warnings in our files. It used 7% of RAM and 10% of flash. It has still never been uploaded to a board.
+- [x] The firmware and laptop logic run together on a virtual ESP32 (`firmware/test/vesp/`).
 - [ ] Upload and PING/READY on the real board.
 - [ ] Every stage of `docs/BENCH_TEST.md`.
 - [ ] Merge PR MuhdRayan10/AutoSorter#3.

@@ -317,8 +317,19 @@ class Sorter:
                 return line
         return None
 
+    def drain(self) -> List[str]:
+        """Read and return replies already waiting, e.g. the 'OK HALTED' of a
+        STOP nobody read, so command() cannot mistake them for its own reply."""
+        stale = []
+        while getattr(self.ser, "in_waiting", 0):
+            line = self.readline()
+            if line is not None:
+                stale.append(line)
+        return stale
+
     def command(self, body: str, timeout: float = 3.0) -> Optional[str]:
         """Send a non-PICK command and return its first OK/ERR/READY/STATUS/CAL/SET line."""
+        self.drain()
         self.send(body)
         starts = ("OK", "ERR", "READY", "STATUS", "CAL ", "SET ", "SET", "FAULT")
         return self.wait_for(lambda l: l.startswith(starts), timeout)

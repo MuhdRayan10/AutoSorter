@@ -18,10 +18,29 @@
 int g_duty[64];
 VSerial Serial;
 static double g_speed = 1.0;
+static double g_base_ms = 0.0;  // millis() at g_t0; rebased when the speed changes
 static auto g_t0 = std::chrono::steady_clock::now();
-uint32_t millis() {
+static double nowMs() {
   double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - g_t0).count();
-  return (uint32_t)(s * 1000.0 * g_speed);
+  return g_base_ms + s * 1000.0 * g_speed;
+}
+uint32_t millis() { return (uint32_t)nowMs(); }
+// SIGUSR1: re-read the speed factor from $VESP_SPEED_FILE (used by the demo
+// simulator's speed slider). millis() stays continuous across the change.
+static volatile sig_atomic_t g_speedReq = 0;
+static void onUsr1(int) { g_speedReq = 1; }
+static void applySpeedRequest() {
+  g_speedReq = 0;
+  const char* f = getenv("VESP_SPEED_FILE");
+  FILE* fp = f ? fopen(f, "r") : nullptr;
+  if (!fp) return;
+  double v = 0;
+  if (fscanf(fp, "%lf", &v) == 1 && v >= 0.05 && v <= 50) {
+    g_base_ms = nowMs();
+    g_t0 = std::chrono::steady_clock::now();
+    g_speed = v;
+  }
+  fclose(fp);
 }
 static FILE* g_trace = nullptr;
 size_t VSerial::write(const uint8_t* b, size_t n) {
@@ -54,13 +73,14 @@ int main(int argc, char** argv) {
   unlink(argv[1]); symlink(name, argv[1]);
   g_trace = fopen(argv[2], "w");
   fprintf(g_trace, "t_ms,state,job,phase,yaw_deg,ext_deg,back_mm,yaw_us,ext_us\n");
-  signal(SIGTERM, onTerm); signal(SIGINT, onTerm);
+  signal(SIGTERM, onTerm); signal(SIGINT, onTerm); signal(SIGUSR1, onUsr1);
   setup();
   fprintf(stderr, "vesp ready on %s (speed x%.1f)\n", name, g_speed);
   double prevYaw = yawAx.deg(), prevExt = extAx.deg();
   uint32_t prevT = millis(), lastTickSeen = lastTick;
   St prevState = state; int prevYawUs = 0, prevExtUs = 0;
   for (;;) {
+    if (g_speedReq) applySpeedRequest();
     uint32_t tNow = millis();
     loop();
     if (lastTick != lastTickSeen) {  // a motion tick ran

@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoSorter: laptop ↔ ESP32 simulator</title>
+<style>
+:root {
+  --bg: #0d1117; --panel: #151b23; --panel2: #1b2330; --line: #2a3442; --text: #e6edf3; --dim: #8b98a8;
+  --pc: #4da3ff; --esp: #3fd07a; --warn: #f5a524; --bad: #ff5d5d;
+  --b1: #e5484d; --b2: #3e8ef7; --b3: #30a46c; --b4: #f5a524;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+body { display: grid; grid-template-rows: auto 1fr auto; height: 100vh; overflow: hidden; }
+
+/* ---------- top: laptop -> box <- esp32 ---------- */
+header { display: grid; grid-template-columns: 150px 1fr minmax(420px, 760px) 1fr 150px; align-items: center;
+  gap: 0; padding: 12px 18px 10px; border-bottom: 1px solid var(--line); background: #0f141b; }
+.dev { text-align: center; }
+.dev svg { width: 92px; height: 70px; display: block; margin: 0 auto 2px; transition: filter .2s; }
+.dev .name { font-weight: 650; font-size: 15px; }
+.dev .sub { color: var(--dim); font-size: 12px; }
+.dev.active svg { filter: drop-shadow(0 0 10px currentColor); }
+#devPc { color: var(--pc); } #devEsp { color: var(--esp); }
+.wire { position: relative; height: 40px; }
+.wire svg { width: 100%; height: 40px; overflow: visible; }
+.wire .shaft { stroke: #2a3442; stroke-width: 4; stroke-linecap: round; transition: stroke .2s; }
+.wire .head { fill: #2a3442; transition: fill .2s; }
+.wire .pulse { opacity: 0; }
+.wire.on .shaft { stroke: currentColor; } .wire.on .head { fill: currentColor; }
+.wire.on .pulse { opacity: 1; }
+#wirePc { color: var(--pc); } #wireEsp { color: var(--esp); }
+#msgbox { border: 2px solid var(--line); border-radius: 14px; background: var(--panel); padding: 10px 16px 8px;
+  min-height: 132px; display: flex; flex-direction: column; transition: border-color .2s, box-shadow .2s; }
+#msgbox.pc { border-color: var(--pc); box-shadow: 0 0 22px rgba(77,163,255,.25); }
+#msgbox.esp { border-color: var(--esp); box-shadow: 0 0 22px rgba(63,208,122,.25); }
+#msgDir { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); display: flex; justify-content: space-between; }
+#msgDir b { font-weight: 700; }
+#msgLine { font: 600 26px/1.25 var(--mono); margin: 4px 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 33px; }
+#msgLine .ck { color: var(--dim); font-weight: 400; }
+#msgMeaning { color: #c7d2de; font-size: 15px; min-height: 21px; }
+#log { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 4px; font: 12px/1.45 var(--mono); height: 54px; overflow: hidden;
+  display: flex; flex-direction: column-reverse; }
+#log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#log .pc { color: var(--pc); } #log .esp { color: var(--esp); } #log .routine { opacity: .45; }
+
+/* ---------- main ---------- */
+main { display: grid; grid-template-columns: 340px 1fr 300px; min-height: 0; }
+aside { background: var(--panel); border-right: 1px solid var(--line); padding: 12px 14px; overflow: auto; }
+aside.right { border-right: 0; border-left: 1px solid var(--line); }
+h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+aside.left h2 { color: var(--pc); } aside.right h2 { color: var(--esp); }
+h3 { margin: 12px 0 6px; font-size: 12px; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+#photoWrap { position: relative; background: #0b0f14; border: 1px solid var(--line); border-radius: 8px; aspect-ratio: 3/2;
+  display: grid; place-items: center; overflow: hidden; }
+#photo { width: 100%; height: 100%; object-fit: contain; display: none; }
+#photoEmpty { color: var(--dim); font-size: 12px; text-align: center; padding: 10px; }
+.steps { list-style: none; margin: 0; padding: 0; }
+.steps li { display: grid; grid-template-columns: 18px 1fr; gap: 6px; padding: 3px 6px; border-radius: 6px; align-items: start; }
+.steps li .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #3a4656; margin-top: 4px; }
+.steps li .t { font-weight: 600; font-size: 13px; }
+.steps li .i { color: var(--dim); font-size: 12px; }
+.steps li.run { background: var(--panel2); }
+.steps li.run .dot { border-color: var(--warn); background: var(--warn); animation: blink .6s infinite alternate; }
+.steps li.done .dot { border-color: var(--pc); background: var(--pc); }
+aside.right .steps li.done .dot { border-color: var(--esp); background: var(--esp); }
+aside.right .steps li.run .dot { border-color: var(--esp); background: var(--esp); }
+@keyframes blink { to { opacity: .35; } }
+#decision { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--panel2); font-size: 13px; min-height: 36px; }
+#decision.ok { border-left: 3px solid var(--esp); } #decision.no { border-left: 3px solid var(--warn); }
+#parts { font-size: 12px; color: var(--dim); margin-top: 6px; }
+#parts div { display: flex; gap: 6px; align-items: center; }
+.sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
+
+#stage { position: relative; min-width: 0; min-height: 0; }
+#view { width: 100%; height: 100%; display: block; cursor: grab; }
+#view.place { cursor: crosshair; }
+#overlay { position: absolute; left: 14px; top: 12px; right: 14px; display: flex; justify-content: space-between; pointer-events: none; }
+#banner { background: rgba(13,17,23,.82); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; max-width: 70%; }
+#modeTag { background: rgba(13,17,23,.82); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12px; color: var(--dim); }
+#hint { position: absolute; left: 14px; bottom: 10px; color: var(--dim); font-size: 12px; pointer-events: none; }
+
+.state { display: inline-block; padding: 4px 12px; border-radius: 999px; font: 700 15px var(--mono); background: #232c38; }
+.state.ARMED { background: rgba(63,208,122,.16); color: var(--esp); }
+.state.BUSY { background: rgba(245,165,36,.18); color: var(--warn); }
+.state.HALTED { background: rgba(255,93,93,.18); color: var(--bad); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 13px; margin-top: 8px; }
+.kv span:nth-child(odd) { color: var(--dim); }
+.kv span:nth-child(even) { font-family: var(--mono); }
+.gauge { background: var(--panel2); border-radius: 8px; padding: 8px 10px; margin-top: 8px; }
+.gauge .row { display: flex; justify-content: space-between; font-size: 13px; }
+.gauge .row b { font-family: var(--mono); }
+.bar { height: 8px; background: #0b0f14; border-radius: 4px; margin-top: 6px; position: relative; overflow: hidden; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--esp); border-radius: 4px; }
+.bar .lim { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--warn); }
+.note { color: var(--dim); font-size: 12px; margin-top: 6px; }
+
+/* ---------- controls ---------- */
+footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); background: #0f141b; }
+button { font: 600 14px inherit; font-family: inherit; color: var(--text); background: #222c39; border: 1px solid #334155; border-radius: 8px;
+  padding: 7px 12px; cursor: pointer; }
+button:hover:not(:disabled) { background: #2b3747; }
+button:disabled { opacity: .4; cursor: default; }
+button.primary { background: #1f6feb; border-color: #388bfd; }
+button.primary:hover:not(:disabled) { background: #2f7cf6; }
+button.danger { background: #8b1e24; border-color: #c03a40; }
+button.on { outline: 2px solid var(--text); }
+.seg { display: inline-flex; border: 1px solid #334155; border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: transparent; }
+.seg button.sel { background: #334155; }
+.grp { display: flex; gap: 6px; align-items: center; padding-left: 8px; border-left: 1px solid var(--line); }
+.grp label { color: var(--dim); font-size: 12px; }
+.pal button { padding: 6px 8px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+input[type=range] { width: 110px; }
+#speedVal { font-family: var(--mono); width: 44px; }
+.spacer { flex: 1; }
+#err { color: var(--bad); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="dev" id="devPc">
+    <svg viewBox="0 0 92 70" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
+      <rect x="14" y="6" width="64" height="42" rx="4"/>
+      <rect x="20" y="12" width="52" height="30" rx="1" fill="currentColor" fill-opacity=".14" stroke-width="1.5"/>
+      <path d="M4 56 L14 48 H78 L88 56 Z" fill="currentColor" fill-opacity=".14"/>
+      <path d="M38 52 H54" stroke-width="2"/>
+      <path d="M28 33 l7-8 6 5 9-11 8 6" stroke-width="2"/>
+    </svg>
+    <div class="name">Laptop</div><div class="sub">Python · vision + planning</div>
+  </div>
+  <div class="wire" id="wirePc"><svg viewBox="0 0 200 40" preserveAspectRatio="none">
+    <line class="shaft" x1="6" y1="20" x2="186" y2="20"/>
+    <polygon class="head" points="200,20 184,10 184,30"/>
+    <circle class="pulse" cx="10" cy="20" r="6" fill="currentColor"><animate attributeName="cx" from="8" to="180" dur="0.6s" repeatCount="indefinite"/></circle></svg></div>
+  <div id="msgbox">
+    <div id="msgDir"><span id="msgFrom">Serial link · USB 115200 baud</span><b id="msgTag"></b></div>
+    <div id="msgLine">—</div>
+    <div id="msgMeaning">Waiting for the first message…</div>
+    <div id="log"></div>
+  </div>
+  <div class="wire" id="wireEsp"><svg viewBox="0 0 200 40" preserveAspectRatio="none">
+    <line class="shaft" x1="14" y1="20" x2="194" y2="20"/>
+    <polygon class="head" points="0,20 16,10 16,30"/>
+    <circle class="pulse" cx="190" cy="20" r="6" fill="currentColor"><animate attributeName="cx" from="192" to="20" dur="0.6s" repeatCount="indefinite"/></circle></svg></div>
+  <div class="dev" id="devEsp">
+    <svg viewBox="0 0 92 70" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
+      <rect x="22" y="8" width="48" height="54" rx="4" fill="currentColor" fill-opacity=".14"/>
+      <rect x="32" y="18" width="28" height="22" rx="2" stroke-width="2"/>
+      <path d="M38 50 h16" stroke-width="2"/>
+      <g stroke-width="2.5"><path d="M10 16h12M10 26h12M10 36h12M10 46h12M10 56h12M70 16h12M70 26h12M70 36h12M70 46h12M70 56h12"/></g>
+      <text x="46" y="33" text-anchor="middle" font-size="9" font-weight="700" fill="currentColor" stroke="none" font-family="Menlo, monospace">ESP32</text>
+    </svg>
+    <div class="name">ESP32-S3</div><div class="sub">C++ firmware · motion</div>
+  </div>
+</header>
+
+<main>
+  <aside class="left">
+    <h2>Laptop: sees, decides</h2>
+    <div id="photoWrap"><img id="photo" alt="camera photo with detections"><div id="photoEmpty">The phone photo and the detected parts appear here</div></div>
+    <h3>Pipeline</h3>
+    <ul class="steps" id="pcSteps">
+      <li data-s="capture"><span class="dot"></span><div><div class="t">1 · Take photo</div><div class="i">phone camera over the table</div></div></li>
+      <li data-s="detect"><span class="dot"></span><div><div class="t">2 · Find objects</div><div class="i">YOLO11n detector</div></div></li>
+      <li data-s="locate"><span class="dot"></span><div><div class="t">3 · Pixels → millimetres</div><div class="i">calibrated homography</div></div></li>
+      <li data-s="classify"><span class="dot"></span><div><div class="t">4 · What is it?</div><div class="i">DINOv2 embedding vs taught examples</div></div></li>
+      <li data-s="plan"><span class="dot"></span><div><div class="t">5 · Plan a safe pick</div><div class="i">reach + collision check for every other part</div></div></li>
+      <li data-s="send"><span class="dot"></span><div><div class="t">6 · Send PICK to ESP32</div><div class="i">one checksummed line over USB serial</div></div></li>
+    </ul>
+    <div id="decision">No decision yet</div>
+    <div id="parts"></div>
+  </aside>
+
+  <section id="stage">
+    <canvas id="view"></canvas>
+    <div id="overlay"><div id="banner">Press <b>ARM</b> to boot the ESP32 and power the servos</div><div id="modeTag">—</div></div>
+    <div id="hint">Drag to orbit · scroll to zoom</div>
+  </section>
+
+  <aside class="right">
+    <h2>ESP32: moves, reports</h2>
+    <span class="state" id="espState">OFF</span>
+    <div class="kv"><span>Job</span><span id="espJob">—</span><span>Target</span><span id="espTarget">—</span></div>
+    <h3>Pick phases</h3>
+    <ul class="steps" id="espSteps">
+      <li data-p="aim"><span class="dot"></span><div><div class="t">aim</div><div class="i">turn toward the part, fork pulled in</div></div></li>
+      <li data-p="capture"><span class="dot"></span><div><div class="t">capture</div><div class="i">slide the fork out around the part</div></div></li>
+      <li data-p="settle"><span class="dot"></span><div><div class="t">settle</div><div class="i">pause so nothing wobbles</div></div></li>
+      <li data-p="rotate"><span class="dot"></span><div><div class="t">rotate</div><div class="i">carry the part to its bin's direction</div></div></li>
+      <li data-p="push"><span class="dot"></span><div><div class="t">push</div><div class="i">shove it off the edge into the chute</div></div></li>
+      <li data-p="retract"><span class="dot"></span><div><div class="t">retract</div><div class="i">pull the fork back in</div></div></li>
+      <li data-p="return"><span class="dot"></span><div><div class="t">return</div><div class="i">turn back to the LOAD position</div></div></li>
+    </ul>
+    <h3>Servos (commanded)</h3>
+    <div class="gauge"><div class="row"><span>Yaw servo</span><b id="gYaw">—</b></div>
+      <div class="bar"><i id="bYaw"></i></div><div class="note" id="gYawUs">pulse —</div></div>
+    <div class="gauge"><div class="row"><span>Fork servo (crank)</span><b id="gExt">—</b></div>
+      <div class="bar"><i id="bExt"></i><span class="lim" id="limExt"></span></div><div class="note" id="gExtUs">pulse —</div></div>
+    <div class="note">Safety rule in firmware: the yaw servo only turns while the fork is ≤ 25 mm out (orange mark).</div>
+  </aside>
+</main>
+
+<footer>
+  <div class="seg" id="modeSeg"><button data-m="live">● Live</button><button data-m="replay">▶ Replay</button></div>
+  <div class="grp" id="srcCtl"><label>Parts from</label>
+    <div class="seg" id="srcSeg"><button data-s="camera">📷 Camera</button><button data-s="virtual">🧪 Simulated</button></div></div>
+  <div class="grp" id="liveCtl">
+    <button id="bArm">ARM</button>
+    <button id="bSort" class="primary">📷 Take photo &amp; sort</button>
+    <button id="bStop" class="danger">STOP</button>
+    <button id="bHome">HOME</button>
+  </div>
+  <div class="grp pal" id="palette"><label>Place on table:</label></div>
+  <div class="grp" id="replayCtl"><button id="bRestart">⟲ Restart replay</button><button id="bPause">❚❚ Pause</button></div>
+  <div class="grp"><label for="speed">Speed</label><input id="speed" type="range" min="0" max="4" step="1" value="2"><span id="speedVal">1x</span></div>
+  <span id="err"></span>
+  <span class="spacer"></span>
+  <button id="bSave" title="Save this live session as the offline replay">💾 Save</button>
+  <button id="bView" title="Reset the 3D camera">⌖ View</button>
+</footer>
+
+<script src="replay.js"></script>
+<script>
+"use strict";
+// ======================= geometry (mirrors host/sorter_host.py) =======================
+const TABLE_R = 55, BACK_MIN = -35.05, BACK_MAX = 65.40, FORK_LEN = 42, FORK_HW = 21, ROT_MAX_BACK = 25;
+const CRANK_R = 52, LINK_L = 110, CRANK_X = -128, SLIDER_TO_FORK = 34;
+const BIN_YAW = [22.5, 67.5, 112.5, 157.5];
+const BIN_RGB = [[229,72,77],[62,142,247],[48,164,108],[245,165,36]];
+const UNKNOWN_RGB = [215,219,224];
+const SPEEDS = [0.25, 0.5, 1, 2, 4];
+const rad = d => d * Math.PI / 180;
+function forkBack(th) { const t = rad(th), rs = CRANK_R * Math.sin(t);
+  return CRANK_X + CRANK_R * Math.cos(t) + Math.sqrt(LINK_L*LINK_L - rs*rs) + SLIDER_TO_FORK; }
+
+// ======================= tiny 3D renderer (canvas, painter's algorithm) =======================
+const V = {
+  add: (a,b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]], sub: (a,b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]],
+  mul: (a,s) => [a[0]*s, a[1]*s, a[2]*s], dot: (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+  cross: (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]],
+  norm: a => { const l = Math.hypot(a[0],a[1],a[2]) || 1; return [a[0]/l, a[1]/l, a[2]/l]; },
+};
+const LIGHT = V.norm([-0.35, -0.55, 1]);
+const CAM0 = { az: -96, el: 54, dist: 400, target: [0, 38, -18] };
+const cam = { ...CAM0 };
+let faces = [], labels = [];
+function newell(p) { let n = [0,0,0]; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i+1)%p.length];
+  n[0] += (a[1]-b[1])*(a[2]+b[2]); n[1] += (a[2]-b[2])*(a[0]+b[0]); n[2] += (a[0]-b[0])*(a[1]+b[1]); } return V.norm(n); }
+function centroid(p) { const c = [0,0,0]; for (const q of p) { c[0]+=q[0]; c[1]+=q[1]; c[2]+=q[2]; } return V.mul(c, 1/p.length); }
+function face(pts, rgb, o = {}) { faces.push({ pts, rgb, cull: o.cull ?? false, layer: o.layer ?? 1, group: o.group ?? null,
+  order: o.order ?? 0, alpha: o.alpha ?? 1, edge: o.edge ?? true }); }
+// Oriented box: origin O, unit axes U V W, ranges along each.
+function box(O, U, Vv, W, [u0,u1], [v0,v1], [w0,w1], rgb, o = {}) {
+  const P = (u,v,w) => V.add(V.add(V.add(O, V.mul(U,u)), V.mul(Vv,v)), V.mul(W,w));
+  const c = P((u0+u1)/2, (v0+v1)/2, (w0+w1)/2);
+  const q = [[P(u0,v0,w0),P(u1,v0,w0),P(u1,v1,w0),P(u0,v1,w0)], [P(u0,v0,w1),P(u1,v0,w1),P(u1,v1,w1),P(u0,v1,w1)],
+    [P(u0,v0,w0),P(u1,v0,w0),P(u1,v0,w1),P(u0,v0,w1)], [P(u0,v1,w0),P(u1,v1,w0),P(u1,v1,w1),P(u0,v1,w1)],
+    [P(u0,v0,w0),P(u0,v1,w0),P(u0,v1,w1),P(u0,v0,w1)], [P(u1,v0,w0),P(u1,v1,w0),P(u1,v1,w1),P(u1,v0,w1)]];
+  for (let i = 0; i < 6; i++) { if (o.noTop && i === 1) continue; let f = q[i];
+    if (V.dot(newell(f), V.sub(centroid(f), c)) < 0) f = f.slice().reverse(); face(f, rgb, { cull: o.cull ?? true, ...o }); }
+}
+function cyl(O, W, r, h0, h1, n, rgb, o = {}) {
+  const U = V.norm(Math.abs(W[2]) < .9 ? V.cross(W,[0,0,1]) : V.cross(W,[1,0,0])), Vv = V.cross(W,U);
+  const ring = h => Array.from({length: n}, (_, i) => { const a = 2*Math.PI*i/n;
+    return V.add(V.add(O, V.mul(W,h)), V.add(V.mul(U, r*Math.cos(a)), V.mul(Vv, r*Math.sin(a)))); });
+  const A = ring(h0), B = ring(h1), c = V.add(O, V.mul(W, (h0+h1)/2));
+  const add = f => { if (V.dot(newell(f), V.sub(centroid(f), c)) < 0) f = f.slice().reverse(); face(f, rgb, { cull: true, ...o }); };
+  for (let i = 0; i < n; i++) add([A[i], A[(i+1)%n], B[(i+1)%n], B[i]]);
+  add(A.slice()); add(B.slice());
+}
+function label(p, text, o = {}) { labels.push({ p, text, ...o }); }
+
+const canvas = document.getElementById('view'), ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1, eye, fwd, right, up, focal;
+function resize() { const r = canvas.getBoundingClientRect(); DPR = window.devicePixelRatio || 1;
+  W = r.width; H = r.height; canvas.width = Math.round(W*DPR); canvas.height = Math.round(H*DPR); }
+function setCamera() {
+  const az = rad(cam.az), el = rad(cam.el);
+  eye = V.add(cam.target, V.mul([Math.cos(el)*Math.cos(az), Math.cos(el)*Math.sin(az), Math.sin(el)], cam.dist));
+  fwd = V.norm(V.sub(cam.target, eye)); right = V.norm(V.cross(fwd, [0,0,1])); up = V.cross(right, fwd);
+  focal = Math.min(W, H*1.5) * 1.05;
+}
+function project(p) { const d = V.sub(p, eye), z = V.dot(d, fwd); if (z < 5) return null;
+  const s = focal / z; return [W/2 + V.dot(d, right)*s, H/2 - V.dot(d, up)*s, z]; }
+function screenToTable(sx, sy) { // ray from the eye through a pixel, hit the table top (z = 0)
+  const d = V.norm(V.add(V.add(fwd, V.mul(right, (sx - W/2)/focal)), V.mul(up, (H/2 - sy)/focal)));
+  if (d[2] >= -1e-6) return null; const t = -eye[2] / d[2]; return [eye[0] + d[0]*t, eye[1] + d[1]*t]; }
+const shade = (rgb, k, a = 1) => `rgba(${rgb.map(c => Math.round(Math.min(255, c*k))).join(',')},${a})`;
+
+function render() {
+  ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,W,H);
+  const g = ctx.createRadialGradient(W/2, H*0.45, 50, W/2, H*0.5, Math.max(W,H)*0.75);
+  g.addColorStop(0, '#1a2330'); g.addColorStop(1, '#0b0f14'); ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  setCamera();
+  const groups = new Map(), list = [];
+  for (const f of faces) {
+    const pr = f.pts.map(project); if (pr.some(p => !p)) continue;
+    const n = newell(f.pts), c = centroid(f.pts), toEye = V.sub(eye, c);
+    let lit = V.dot(n, LIGHT);
+    if (f.cull) { if (V.dot(n, toEye) <= 0) continue; } else if (V.dot(n, toEye) < 0) lit = -lit;
+    const depth = pr.reduce((s, p) => s + p[2], 0) / pr.length;
+    const item = { f, pr, depth, k: 0.52 + 0.55*Math.max(0, lit) };
+    if (f.group) { if (!groups.has(f.group)) groups.set(f.group, { layer: f.layer, items: [], d: 0 });
+      const gr = groups.get(f.group); gr.items.push(item); gr.d += depth; } else list.push({ layer: f.layer, items: [item], d: depth, single: true });
+  }
+  for (const gr of groups.values()) { gr.d /= gr.items.length; gr.items.sort((a,b) => (a.f.order - b.f.order) || (b.depth - a.depth)); list.push(gr); }
+  list.sort((a,b) => (a.layer - b.layer) || (b.d - a.d));
+  for (const gr of list) for (const it of gr.items) {
+    ctx.beginPath(); it.pr.forEach((p,i) => i ? ctx.lineTo(p[0],p[1]) : ctx.moveTo(p[0],p[1])); ctx.closePath();
+    ctx.fillStyle = shade(it.f.rgb, it.k, it.f.alpha); ctx.fill();
+    if (it.f.edge) { ctx.strokeStyle = shade(it.f.rgb, it.k*0.55, Math.min(1, it.f.alpha+0.2)); ctx.lineWidth = 0.8; ctx.stroke(); }
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const l of labels) { const p = project(l.p); if (!p) continue;
+    ctx.font = `${l.bold ? 700 : 600} ${l.size || 12}px -apple-system, Segoe UI, sans-serif`;
+    const w = ctx.measureText(l.text).width + 12, h = (l.size || 12) + 8;
+    ctx.fillStyle = l.bg || 'rgba(13,17,23,.78)'; roundRect(p[0]-w/2, p[1]-h/2, w, h, 5); ctx.fill();
+    if (l.border) { ctx.strokeStyle = l.border; ctx.lineWidth = 1.5; ctx.stroke(); }
+    ctx.fillStyle = l.color || '#e6edf3'; ctx.fillText(l.text, p[0], p[1]+0.5); }
+}
+function roundRect(x,y,w,h,r) { ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+// ======================= the world =======================
+const world = { yaw: 90, ext: 165, back: BACK_MIN, state: 'OFF', parts: [], binCount: [0,0,0,0], binNames: ['', '', '', ''] };
+const CHUTE_R0 = 57, CHUTE_R1 = 132, CHUTE_Z0 = -1, CHUTE_Z1 = -38, BIN_R = 156, BIN_Z0 = -72, BIN_Z1 = -46, FLOOR_Z = -72;
+const polar = (r, a, z) => [r*Math.cos(rad(a)), r*Math.sin(rad(a)), z];
+function partRGB(p) { return p.bin ? BIN_RGB[p.bin-1] : UNKNOWN_RGB; }
+
+function buildScene(now) {
+  faces = []; labels = [];
+  // floor
+  face([[-260,-240,FLOOR_Z],[260,-240,FLOOR_Z],[260,230,FLOOR_Z],[-260,230,FLOOR_Z]], [30,38,48], { layer: -2, edge: false });
+  // chutes + bins
+  for (let i = 0; i < 4; i++) {
+    const a = BIN_YAW[i], rgb = BIN_RGB[i], gid = 'bin'+i, U = [Math.cos(rad(a)), Math.sin(rad(a)), 0], T = [-U[1], U[0], 0];
+    const at = (r, t, z) => [U[0]*r + T[0]*t, U[1]*r + T[1]*t, z];
+    box(at(BIN_R, 0, 0), U, T, [0,0,1], [-24,24], [-27,27], [BIN_Z0, BIN_Z1], rgb.map(c => c*0.55), { layer: 0, group: gid, cull: false, noTop: true, order: 0 });
+    face([at(CHUTE_R0,-21,CHUTE_Z0), at(CHUTE_R1,-30,CHUTE_Z1), at(CHUTE_R1,30,CHUTE_Z1), at(CHUTE_R0,21,CHUTE_Z0)], [200,206,214], { layer: 0, group: gid, order: 1 });
+    for (const s of [-1, 1]) face([at(CHUTE_R0,21*s,CHUTE_Z0), at(CHUTE_R1,30*s,CHUTE_Z1), at(CHUTE_R1,30*s,CHUTE_Z1+13), at(CHUTE_R0,21*s,CHUTE_Z0+12)], rgb, { layer: 0, group: gid, order: 2, alpha: 0.85 });
+    const name = world.binNames[i] ? ` · ${world.binNames[i]}` : '';
+    label(at(BIN_R + 40, 0, BIN_Z1), `BIN ${i+1}${name}${world.binCount[i] ? '  ×' + world.binCount[i] : ''}`, { color: shade(rgb, 1.15), bold: true, size: 13 });
+  }
+  // table (pedestal + disc) with reach zone
+  cyl([0,0,0], [0,0,1], 18, FLOOR_Z, -6, 16, [70,80,94], { layer: 0, group: 'table', order: -1 });
+  cyl([0,0,0], [0,0,1], TABLE_R, -6, 0, 48, [214,218,224], { layer: 0, group: 'table', order: 0 });
+  const zone = []; for (let a = 10; a <= 170; a += 5) zone.push(polar(38, a, 0.25)); for (let a = 170; a >= 10; a -= 5) zone.push(polar(22, a, 0.25));
+  face(zone, [90,210,150], { layer: 0, group: 'table', order: 2, alpha: 0.38, edge: false });
+  label(polar(46, 172, 0), 'reach 22–38 mm', { size: 11, color: '#7fe0b0' });
+  face([[-55,-0.6,0.3],[55,-0.6,0.3],[55,0.6,0.3],[-55,0.6,0.3]], [150,160,175], { layer: 0, group: 'table', order: 3, edge: false });
+  // yaw servo above the hub (its mount is left out so it does not hide the table)
+  const X = [1,0,0], Y = [0,1,0], Z = [0,0,1], SEE = { alpha: 0.55 };
+  box([0,0,0], X, Y, Z, [-6,6], [-11,11], [56,80], [58,120,220], SEE);
+  // rotating carrier
+  const yu = [Math.cos(rad(world.yaw)), Math.sin(rad(world.yaw)), 0], yv = [-yu[1], yu[0], 0], O = [0,0,0];
+  const b = world.back, th = rad(world.ext), dark = [62,70,82], fork = [235,128,52], link = [180,190,205];
+  // carrier drawn see-through so the table and parts stay visible under it
+  cyl(O, Z, 9, 46, 56, 18, [80,90,104], SEE);                              // yaw hub / horn
+  box(O, yu, yv, Z, [-152, 42], [-6, 6], [38, 46], dark, SEE);             // rail beam
+  box(O, yu, yv, Z, [CRANK_X-11, CRANK_X+11], [-7, 7], [46, 64], [58,120,220], SEE); // fork servo
+  const pin = [CRANK_X + CRANK_R*Math.cos(th), CRANK_R*Math.sin(th)];
+  const cu = V.add(V.mul(yu, Math.cos(th)), V.mul(yv, Math.sin(th))), cv = V.cross(Z, cu);
+  box(V.mul(yu, CRANK_X), cu, cv, Z, [-7, CRANK_R+6], [-6, 6], [64, 68], link, SEE);   // crank arm
+  const sp = [b - SLIDER_TO_FORK, 0], ld = [sp[0]-pin[0], sp[1]-pin[1]], ll = Math.hypot(ld[0], ld[1]);
+  const lu = V.norm(V.add(V.mul(yu, ld[0]/ll), V.mul(yv, ld[1]/ll))), lv = V.cross(Z, lu);
+  box(V.add(V.mul(yu, pin[0]), V.mul(yv, pin[1])), lu, lv, Z, [-4, ll+4], [-3, 3], [68, 71], [210,215,225], SEE); // link
+  box(O, yu, yv, Z, [sp[0]-2, sp[0]+2], [-2, 2], [50, 68], link, SEE);           // slider pin
+  box(O, yu, yv, Z, [sp[0]-9, sp[0]+9], [-10, 10], [34, 50], [150,160,176], SEE); // slider
+  box(O, yu, yv, Z, [sp[0]-4, b], [-4, 4], [29, 34], [150,160,176], SEE);   // bracket to fork
+  box(O, yu, yv, Z, [b-3, b], [-4, 4], [12, 30], [150,160,176], SEE);       // fork post
+  box(O, yu, yv, Z, [b-3, b], [-FORK_HW, FORK_HW], [0.6, 12], fork);       // back plate
+  box(O, yu, yv, Z, [b, b+FORK_LEN], [FORK_HW-3, FORK_HW], [0.6, 12], fork); // walls
+  box(O, yu, yv, Z, [b, b+FORK_LEN], [-FORK_HW, -FORK_HW+3], [0.6, 12], fork);
+  // parts
+  for (const p of world.parts) {
+    const pu = [Math.cos(rad(p.rot)), Math.sin(rad(p.rot)), 0], pv = [-pu[1], pu[0], 0];
+    box([p.x, p.y, p.z], pu, pv, Z, [-p.h, p.h], [-p.h, p.h], [0, p.ht], partRGB(p));
+    if (p.state === 'table' || p.state === 'held') {
+      const tag = (p.label || 'unknown') + (p.bin ? ` → bin ${p.bin}` : '');
+      label([p.x, p.y, p.z + p.ht + 16], tag, { border: p.selected ? '#3fd07a' : null, color: p.selected ? '#3fd07a' : '#e6edf3' });
+      if (p.selected) { const ring = []; for (let a = 0; a < 360; a += 15) ring.push([p.x + (p.h+5)*Math.cos(rad(a)), p.y + (p.h+5)*Math.sin(rad(a)), 0.35]);
+        face(ring, [63,208,122], { layer: 0, group: 'table', order: 4, alpha: 0.55, edge: false }); }
+    }
+  }
+  label([0, -6, 90], 'yaw servo', { size: 11, color: '#9fc4ff' });
+  label(V.add(V.mul(yu, CRANK_X), [0,0,86]), 'fork servo + crank', { size: 11, color: '#9fc4ff' });
+}
+
+// ---- parts physics: driven only by the firmware's commanded yaw / fork position ----
+const toLocal = (x, y, yaw) => { const c = Math.cos(rad(yaw)), s = Math.sin(rad(yaw)); return [c*x + s*y, -s*x + c*y]; };
+const toWorld = (u, v, yaw) => { const c = Math.cos(rad(yaw)), s = Math.sin(rad(yaw)); return [c*u - s*v, s*u + c*v]; };
+function physics(py, pb, yaw, back, t) {
+  for (const p of world.parts) {
+    if (p.state !== 'table' && p.state !== 'held') continue;
+    let [u, v] = toLocal(p.x, p.y, py);
+    const inside = Math.abs(v) < FORK_HW - 2 && u > pb && u < pb + FORK_LEN + p.h;
+    let x = p.x, y = p.y;
+    if (inside && yaw !== py) { [x, y] = toWorld(u, v, yaw); p.rot += yaw - py; }   // walls carry it round
+    let [u2, v2] = toLocal(x, y, yaw);
+    if (back > pb && inside && u2 - p.h < back) { u2 = back + p.h; [x, y] = toWorld(u2, v2, yaw); }  // back plate pushes it out
+    p.state = inside ? 'held' : p.state === 'held' ? 'table' : p.state;
+    p.x = x; p.y = y;
+    if (Math.hypot(x, y) > TABLE_R + p.h * 0.3) {   // off the edge: into the nearest chute
+      const ang = Math.atan2(y, x) * 180 / Math.PI;
+      let bi = 0; BIN_YAW.forEach((a, i) => { if (Math.abs(a - ang) < Math.abs(BIN_YAW[bi] - ang)) bi = i; });
+      Object.assign(p, { state: 'falling', chute: bi, t0: t, sx: x, sy: y, selected: false });
+    }
+  }
+}
+function animateFalling(t) {
+  for (const p of world.parts) {
+    if (p.state !== 'falling') continue;
+    const k = (t - p.t0) / 1.1, a = BIN_YAW[p.chute];
+    if (k < 0.75) { const s = k / 0.75, r = CHUTE_R0 + (CHUTE_R1 - CHUTE_R0) * s * s;
+      const pos = polar(r, a, 0); const m = Math.min(1, s * 4);
+      p.x = p.sx * (1-m) + pos[0] * m; p.y = p.sy * (1-m) + pos[1] * m;
+      p.z = CHUTE_Z0 + (CHUTE_Z1 - CHUTE_Z0) * (r - CHUTE_R0) / (CHUTE_R1 - CHUTE_R0); p.rot += 2; }
+    else if (k < 1) { const s = (k - 0.75) / 0.25, pos = polar(CHUTE_R1 + (BIN_R + p.jr - CHUTE_R1) * s, a + p.ja * s, 0);
+      p.x = pos[0]; p.y = pos[1]; p.z = CHUTE_Z1 + (BIN_Z0 + 1 + p.stack - CHUTE_Z1) * s * s; }
+    else { const pos = polar(BIN_R + p.jr, a + p.ja, 0); p.x = pos[0]; p.y = pos[1]; p.z = BIN_Z0 + 1 + p.stack;
+      p.state = 'binned'; world.binCount[p.chute]++; }
+  }
+}
+function setTableParts(list) {
+  // keep parts that are moving or already in a bin; replace the ones resting on the table
+  const keep = world.parts.filter(p => p.state === 'held' || p.state === 'falling' || p.state === 'binned');
+  const busy = keep.filter(p => p.state !== 'binned');
+  for (const q of list) {
+    if (busy.some(p => Math.hypot(p.ox - q.x, p.oy - q.y) < 3)) continue;
+    const h = Math.max(3.5, Math.min(9, (q.radius ? q.radius / Math.SQRT2 : q.half || 5)));
+    keep.push({ x: q.x, y: q.y, ox: q.x, oy: q.y, z: 0, h, ht: Math.max(4, h * 1.1), rot: 0, label: q.label, bin: q.bin,
+      selected: !!q.selected, state: 'table', jr: (Math.random() - 0.5) * 22, ja: (Math.random() - 0.5) * 9,
+      stack: Math.random() * 4 });
+  }
+  world.parts = keep;
+}
+
+// ======================= message box =======================
+const IMPORTANT = /^(PICK|ACK|PHASE|DONE|FAULT|ERR|ARM|OK|STOP|HOME|CAL)/;
+const PHASE_TXT = { aim: 'turning toward the part (fork pulled in)', capture: 'sliding the fork out around the part',
+  settle: 'pausing so the part stops moving', rotate: "carrying the part round to its bin's direction",
+  push: 'pushing the part off the table edge into the chute', retract: 'pulling the fork back in', return: 'turning back to the LOAD position' };
+function meaning(dir, body) {
+  const p = body.split(/\s+/), k = p[0];
+  const kv = Object.fromEntries(p.slice(1).filter(x => x.includes('=')).map(x => x.split('=')));
+  if (dir === 'pc') {
+    if (k === 'PING') return 'Are you there? (handshake)';
+    if (k === 'STATUS') return 'What state are you in? (safety check before every photo and move)';
+    if (k === 'SET?') return 'Send me your speed and reach settings, so my plan matches yours';
+    if (k === 'CAL') return `Calibrate the ${p[1]} servo: ${p[2]} µs = ${p[3]}°, ${p[4]} µs = ${p[5]}° (saved in flash)`;
+    if (k === 'ARM') return 'Power the servos and move slowly to the LOAD position';
+    if (k === 'PICK') return `Job #${p[1]}: the part at x=${p[2]} mm, y=${p[3]} mm goes to bin ${p[4]}`;
+    if (k === 'STOP') return 'Emergency stop: freeze the servos now';
+    if (k === 'HOME') return 'Go back to LOAD slowly (fork in first, then turn)';
+    return 'Command from the laptop';
+  }
+  if (k === '#') return 'Debug note from the firmware: ' + body.slice(2);
+  if (k === 'READY') return `I'm here: firmware ${kv.fw}, state ${kv.state}`;
+  if (k === 'STATUS') return `State ${kv.state}${kv.at_load === '1' ? ', at LOAD' : ''}, fork ${kv.back} mm, yaw ${kv.yaw}°, last job #${kv.last_id}`;
+  if (k === 'SET') return `Reach ${kv.r_min}–${kv.r_max} mm, yaw ${kv.yaw_min}–${kv.yaw_max}°, grab offset ${kv.grab_offset} mm, speeds…`;
+  if (k === 'CAL') return `Calibration for ${p[1]} saved`;
+  if (k === 'ACK') return `Job #${p[1]} accepted: reachable, starting now`;
+  if (k === 'PHASE') return `Job #${p[1]}: ${p[2]}: ${PHASE_TXT[p[2]] || ''}`;
+  if (k === 'DONE') return `Job #${p[1]} finished. Back at LOAD and ready for the next photo`;
+  if (k === 'FAULT') return `Job #${p[1]} aborted: ${p[2]}`;
+  if (k === 'ERR') return `Refused job #${p[1]}: ${p.slice(2).join(' ')}`;
+  if (body === 'OK ARMED') return 'Servos powered and at LOAD. Ready';
+  if (body === 'OK HALTED') return 'Stopped. Servos hold still until ARM or HOME';
+  if (body === 'OK HOME_DONE') return 'Back at LOAD';
+  return 'Reply from the ESP32';
+}
+const logEl = document.getElementById('log');
+function showMsg(ev) {
+  const dir = ev.dir, raw = ev.line, star = raw.lastIndexOf('*');
+  const body = star > 0 && /^\*[0-9A-F]{2}$/i.test(raw.slice(star)) ? raw.slice(0, star) : raw;
+  const ck = body === raw ? '' : raw.slice(star);
+  const box = document.getElementById('msgbox'); box.className = dir;
+  document.getElementById('msgLine').innerHTML = esc(body) + (ck ? `<span class="ck">${esc(ck)}</span>` : '');
+  document.getElementById('msgMeaning').textContent = meaning(dir, body);
+  document.getElementById('msgFrom').textContent = dir === 'pc' ? 'Laptop → ESP32' : 'ESP32 → Laptop';
+  document.getElementById('msgTag').textContent = ck ? `checksum ${ck.slice(1)}` : '';
+  flash(dir);
+  const row = document.createElement('div'); row.className = dir + (IMPORTANT.test(body) ? '' : ' routine');
+  row.textContent = (dir === 'pc' ? '→ ' : '← ') + raw; logEl.prepend(row); while (logEl.children.length > 40) logEl.lastChild.remove();
+  parseEsp(dir, body);
+  return body.startsWith('#') ? 0.05 : IMPORTANT.test(body) ? 1.0 : 0.22;   // seconds to hold this message on screen
+}
+const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+let flashTimer = {};
+function flash(dir) {
+  const w = document.getElementById(dir === 'pc' ? 'wirePc' : 'wireEsp'), d = document.getElementById(dir === 'pc' ? 'devPc' : 'devEsp');
+  const other = document.getElementById(dir === 'pc' ? 'wireEsp' : 'wirePc'); other.classList.remove('on');
+  document.getElementById(dir === 'pc' ? 'devEsp' : 'devPc').classList.remove('active');
+  w.classList.add('on'); d.classList.add('active'); clearTimeout(flashTimer[dir]);
+  flashTimer[dir] = setTimeout(() => { w.classList.remove('on'); d.classList.remove('active'); }, 900);
+}
+
+// ======================= side panels =======================
+function setEspState(s) { const el = document.getElementById('espState'); el.textContent = s; el.className = 'state ' + s; world.state = s; }
+function parseEsp(dir, body) {
+  const p = body.split(/\s+/);
+  if (dir === 'pc' && p[0] === 'PICK') { document.getElementById('espTarget').textContent = `(${p[2]}, ${p[3]}) → bin ${p[4]}`;
+    document.getElementById('espJob').textContent = '#' + p[1]; setPhase(null); }
+  if (dir !== 'esp') return;
+  const st = (body.match(/state=(\w+)/) || [])[1]; if (st) setEspState(st);
+  if (p[0] === 'STATUS') { const kv = Object.fromEntries(p.slice(1).map(x => x.split('=')));   // pose report
+    world.yus = +kv.yaw_us || 0; world.eus = +kv.ext_us || 0;
+    setPose(world.yus > 0 ? +kv.yaw : world.yaw, world.eus > 0 ? +kv.ext : world.ext, clock); }
+  if (p[0] === 'ACK') setEspState('BUSY');
+  if (p[0] === 'PHASE') setPhase(p[2]);
+  if (p[0] === 'DONE') { setPhase('done'); setEspState('ARMED'); }
+  if (p[0] === 'FAULT') setPhase(null, true);
+  if (body === 'OK ARMED') { setEspState('ARMED'); banner(mode === 'replay' ? 'Armed and waiting at LOAD' : simulated() ? 'Armed. Press <b>Simulate part &amp; sort</b>, or first click the table to place parts (inside the green reach zone)' : 'Armed. Put a part on the table, then <b>Take photo &amp; sort</b>'); }
+  if (body === 'OK HALTED') setEspState('HALTED');
+  if (body === 'OK HOME_DONE') setEspState('ARMED');
+}
+const PHASES = ['aim','capture','settle','rotate','push','retract','return'];
+function setPhase(ph, fault) {
+  const i = ph === 'done' ? 7 : PHASES.indexOf(ph);
+  document.querySelectorAll('#espSteps li').forEach((li, j) => { li.className = j < i ? 'done' : j === i ? 'run' : '';
+    if (fault && li.classList.contains('run')) li.className = ''; });
+}
+function setStage(name, status, info) {
+  if (name === 'capture' && status === 'start' && !stagesFresh) { document.querySelectorAll('#pcSteps li').forEach(li => li.className = ''); stagesFresh = true; }
+  const li = document.querySelector(`#pcSteps li[data-s="${name}"]`); if (!li) return;
+  li.className = status === 'start' ? 'run' : 'done';
+  if (info) li.querySelector('.i').textContent = info;
+  if (name === 'send' && status === 'done') stagesFresh = false;
+}
+let stagesFresh = false;
+const DEFAULT_INFO = {}; document.querySelectorAll('#pcSteps li').forEach(li => DEFAULT_INFO[li.dataset.s] = li.querySelector('.i').textContent);
+function resetPanels() {
+  document.querySelectorAll('#pcSteps li').forEach(li => { li.className = ''; li.querySelector('.i').textContent = DEFAULT_INFO[li.dataset.s]; });
+  setPhase(null); setEspState('OFF'); document.getElementById('espJob').textContent = '—'; document.getElementById('espTarget').textContent = '—';
+  document.getElementById('photo').style.display = 'none'; document.getElementById('photoEmpty').style.display = '';
+  const d = document.getElementById('decision'); d.className = ''; d.textContent = 'No decision yet';
+  document.getElementById('parts').innerHTML = ''; logEl.innerHTML = '';
+  document.getElementById('msgLine').textContent = '—'; document.getElementById('msgMeaning').textContent = 'Waiting for the first message…';
+  document.getElementById('msgbox').className = ''; stagesFresh = false;
+  Object.assign(world, { yaw: 90, ext: 165, back: BACK_MIN, parts: [], binCount: [0,0,0,0] });
+  updateGauges(); banner('Press <b>ARM</b> to boot the ESP32 and power the servos');
+}
+function showScene(ev) {
+  const img = document.getElementById('photo'); img.src = ev.photo; img.style.display = 'block'; document.getElementById('photoEmpty').style.display = 'none';
+  document.getElementById('parts').innerHTML = ev.parts.map(p => `<div><span class="sw" style="background:${p.bin ? shade(BIN_RGB[p.bin-1],1) : shade(UNKNOWN_RGB,1)}"></span>`
+    + `#${p.index} ${esc(p.label || 'unknown')} (${p.x.toFixed(1)}, ${p.y.toFixed(1)}) mm · ${p.index === ev.selected ? '<b style="color:#3fd07a">picked</b>' : esc(String(p.reason || ''))}</div>`).join('');
+  setTableParts(ev.parts.map(p => ({ ...p, selected: p.index === ev.selected })));
+}
+function updateGauges() {
+  document.getElementById('gYaw').textContent = world.yaw.toFixed(1) + '°';
+  document.getElementById('bYaw').style.width = (world.yaw / 180 * 100) + '%';
+  document.getElementById('gExt').textContent = `${world.ext.toFixed(1)}° · fork ${world.back.toFixed(1)} mm`;
+  document.getElementById('bExt').style.width = ((world.back - BACK_MIN) / (BACK_MAX - BACK_MIN) * 100) + '%';
+  document.getElementById('limExt').style.left = ((ROT_MAX_BACK - BACK_MIN) / (BACK_MAX - BACK_MIN) * 100) + '%';
+  document.getElementById('gYawUs').textContent = world.yus ? `PWM pulse ${world.yus} µs` : 'no pulses (servo limp)';
+  document.getElementById('gExtUs').textContent = world.eus ? `PWM pulse ${world.eus} µs` : 'no pulses (servo limp)';
+}
+function banner(html) { document.getElementById('banner').innerHTML = html; }
+
+// ======================= event player =======================
+// Every event (serial line, servo sample, pipeline step) has the time it
+// happened. The player walks through them in order and holds briefly on each
+// serial message so it can be read; live mode then catches up quickly.
+let mode = 'live', src = [], cursor = 0, clock = 0, hold = 0, paused = false, lastFrame = 0;
+let liveEvents = [], liveLatest = 0, liveRecvAt = 0, serverOnline = false, info = null;
+function pushLive(ev) {
+  if (ev.kind === 'pose') { for (const r of ev.rows) addEvent(liveEvents, { t: r[0], kind: 'row', r }); }
+  else addEvent(liveEvents, ev);
+  liveLatest = Math.max(liveLatest, ev.t); liveRecvAt = performance.now();
+}
+function addEvent(arr, ev) { const last = arr.length ? arr[arr.length - 1].t : -Infinity; if (ev.t < last) ev = { ...ev, t: last }; arr.push(ev); }
+function apply(ev) {
+  switch (ev.kind) {
+    case 'msg': hold = showMsg(ev); break;
+    case 'row': { const r = ev.r;   // an axis with no pulses (0 us) is unpowered: keep its last pose
+      setPose(r[7] > 0 ? r[4] : world.yaw, r[8] > 0 ? r[5] : world.ext, ev.t); world.yus = r[7]; world.eus = r[8]; break; }
+    case 'stage': setStage(ev.name, ev.status, ev.info); break;
+    case 'scene': showScene(ev); hold = 1.2; break;
+    case 'table': setTableParts(ev.parts.map(p => ({ ...p, bin: binFor(p.label) }))); break;
+    case 'decision': { const d = document.getElementById('decision'); d.className = ev.ok ? 'ok' : 'no'; d.textContent = ev.text;
+      banner(ev.ok ? `Laptop chose <b>${esc(ev.text)}</b>` : `Laptop is holding: <b>${esc(ev.text)}</b>`); break; }
+    case 'result': banner(ev.ok ? `Job #${ev.id} done in ${ev.elapsed_s.toFixed(1)} s. On the real robot the laptop now takes another photo to check the part left the table`
+      : `Job #${ev.id} ended: <b>${esc(ev.reason)}</b>. Laptop sent STOP`); break;
+    case 'note': banner(esc(ev.text)); break;
+    case 'error': banner(`<span style="color:#ff5d5d">${esc(ev.text)}</span>`); break;
+    case 'connected': setEspState('DISARMED'); break;
+    case 'action': if (ev.name === 'sort' && ev.status === 'start') { stagesFresh = false; } break;
+  }
+}
+function setPose(yaw, ext, t) {
+  const back = forkBack(ext); physics(world.yaw, world.back, yaw, back, t); Object.assign(world, { yaw, ext, back }); }
+const simulated = () => info?.source === 'virtual';
+function binFor(label) { return (info?.classes || {})[label] || null; }
+function frame(now) {
+  const dt = Math.min(0.1, (now - (lastFrame || now)) / 1000); lastFrame = now;
+  let rate = mode === 'replay' ? SPEEDS[+speedEl.value] : 1;
+  if (mode === 'live') { const lag = liveLatest - clock; if (lag > 1.2) rate = Math.min(8, 1 + lag); }
+  if (!paused) {
+    if (hold > 0) hold -= dt * (mode === 'replay' ? rate : Math.max(1, rate));
+    else clock += dt * rate;
+    if (mode === 'live') { const nowServer = liveLatest + (now - liveRecvAt) / 1000; clock = Math.min(clock, nowServer); }
+    let guard = 0;
+    while (hold <= 0 && cursor < src.length && src[cursor].t <= clock && guard++ < 5000) apply(src[cursor++]);
+    if (hold > 0 && cursor < src.length) clock = Math.min(clock, src[cursor].t);
+  }
+  animateFalling(clock);
+  updateGauges();
+  buildScene(clock); render();
+  if (mode === 'replay' && cursor >= src.length && src.length && !replayEnded) { replayEnded = true; banner('Replay finished. Press <b>⟲ Restart replay</b> to watch again'); }
+  requestAnimationFrame(frame);
+}
+let replayEnded = false;
+
+// ======================= live connection + controls =======================
+const speedEl = document.getElementById('speed');
+async function api(name, body = {}) {
+  try { const r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(r.status); document.getElementById('err').textContent = ''; return r.json(); }
+  catch (e) { document.getElementById('err').textContent = 'Simulator server not reachable'; }
+}
+const OFFLINE = !location.protocol.startsWith('http');   // opened as a file: replay only
+let everOnline = false;
+function connectLive() {
+  if (OFFLINE) return;
+  const es = new EventSource('/events');
+  es.onopen = () => { serverOnline = everOnline = true; document.getElementById('err').textContent = ''; refreshButtons(); };
+  es.onerror = () => { serverOnline = false;
+    if (!everOnline) { es.close(); if (window.AUTOSORTER_REPLAY && mode === 'live') setMode('replay'); }   // no simulator server here
+    refreshButtons(); document.getElementById('err').textContent = 'Live server offline (replay still works)'; };
+  es.onmessage = m => { const ev = JSON.parse(m.data);
+    if (ev.kind === 'hello') { info = ev; liveLatest = Math.max(liveLatest, ev.t); liveRecvAt = performance.now();
+      if (mode === 'live' && !src.length) clock = ev.t; buildPalette(); setSpeedFromServer(ev.speed);
+      if (mode === 'live' && ev.esp_state && ev.esp_state !== 'OFF') setEspState(ev.esp_state);
+      if (ev.table) addEvent(liveEvents, { t: ev.t, kind: 'table', parts: ev.table }); refreshButtons(); return; }
+    if (ev.kind === 'action') { busy = ev.status === 'start'; refreshButtons(); }
+    if (ev.kind === 'info') { info = { ...info, ...ev }; buildPalette(); refreshButtons(); return; }
+    pushLive(ev); };
+}
+let busy = false;
+function refreshButtons() {
+  const live = mode === 'live', on = live && serverOnline;
+  for (const id of ['bArm', 'bHome', 'bSave']) document.getElementById(id).disabled = !on || busy;
+  document.getElementById('bSort').disabled = !on || busy;
+  document.getElementById('bStop').disabled = !on;
+  document.getElementById('liveCtl').style.display = live ? '' : 'none';
+  document.getElementById('bSave').style.display = live ? '' : 'none';
+  document.getElementById('palette').style.display = live && simulated() ? '' : 'none';
+  document.getElementById('srcCtl').style.display = live && info ? '' : 'none';
+  document.querySelectorAll('#srcSeg button').forEach(b => { b.classList.toggle('sel', b.dataset.s === info?.source);
+    b.disabled = !on || busy || (b.dataset.s === 'camera' && !info?.camera_available);
+    b.title = b.dataset.s === 'camera' && !info?.camera_available ? 'Camera pipeline not available: ' + (info?.camera_error || 'server started with --vision virtual') : ''; });
+  document.getElementById('replayCtl').style.display = live ? 'none' : '';
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('sel', b.dataset.m === mode));
+  document.querySelector('#modeSeg [data-m=live]').disabled = !serverOnline && (OFFLINE || !everOnline);
+  document.querySelector('#modeSeg [data-m=replay]').disabled = !window.AUTOSORTER_REPLAY;
+  const vis = info?.vision, sim = simulated();
+  document.getElementById('bSort').textContent = sim ? '🧪 Simulate part & sort' : '📷 Take photo & sort';
+  document.getElementById('modeTag').textContent = live ? `LIVE · ${sim ? 'simulated parts (no camera)' : vis === 'image' ? 'saved photo' : 'phone camera'} · real firmware in a virtual ESP32`
+    : `REPLAY · recorded ${window.AUTOSORTER_REPLAY?.recorded || ''} · ${window.AUTOSORTER_REPLAY?.vision === 'virtual' ? 'virtual table' : 'real photo'}`;
+  canvas.classList.toggle('place', live && sim);
+  document.getElementById('hint').textContent = 'Drag to orbit · scroll to zoom' + (live && sim ? ' · click the table to place the selected part' : '');
+}
+let placeLabel = 'resistor';
+function buildPalette() {
+  const pal = document.getElementById('palette'); pal.querySelectorAll('button').forEach(b => b.remove());
+  if (info?.classes) world.binNames = [0,1,2,3].map(i => Object.keys(info.classes).filter(k => info.classes[k] === i + 1).join('/'));
+  if (!simulated()) return;
+  const names = { ...info.classes, unknown: null };
+  if (!(placeLabel in names)) placeLabel = Object.keys(names)[0];
+  for (const [n, b] of Object.entries(names)) { const el = document.createElement('button');
+    el.innerHTML = `<span class="sw" style="background:${shade(b ? BIN_RGB[b-1] : UNKNOWN_RGB, 1)}"></span>${n}`;
+    el.onclick = () => { placeLabel = n; pal.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === el)); };
+    if (n === placeLabel) el.classList.add('on'); pal.appendChild(el); }
+  const clr = document.createElement('button'); clr.textContent = 'Clear'; clr.onclick = () => api('clear'); pal.appendChild(clr);
+}
+function setMode(m) {
+  mode = m; resetPanels(); hold = 0; paused = false; replayEnded = false; document.getElementById('bPause').textContent = '❚❚ Pause';
+  if (m === 'replay') { src = (window.AUTOSORTER_REPLAY?.events || []).flatMap(ev => ev.kind === 'pose' ? ev.rows.map(r => ({ t: r[0], kind: 'row', r })) : [ev]);
+    src.sort((a, b) => a.t - b.t); const ci = src.find(e => e.kind === 'hello'); info = info || ci;
+    const cls = window.AUTOSORTER_REPLAY?.classes; if (cls) { info = { ...(info || {}), classes: cls, vision: window.AUTOSORTER_REPLAY.vision, source: window.AUTOSORTER_REPLAY.vision === 'virtual' ? 'virtual' : 'camera' };
+      world.binNames = [0,1,2,3].map(i => Object.keys(cls).filter(k => cls[k] === i + 1).join('/')); }
+    cursor = 0; clock = src.length ? src[0].t - 0.5 : 0; banner('Replaying a recorded session'); }
+  else { src = liveEvents; cursor = src.length; clock = liveLatest;
+    if (info?.classes) world.binNames = [0,1,2,3].map(i => Object.keys(info.classes).filter(k => info.classes[k] === i + 1).join('/'));
+    // rebuild the current table from the latest table/scene event
+    for (let i = src.length - 1; i >= 0; i--) if (src[i].kind === 'table' || src[i].kind === 'scene') { apply(src[i]); break; } }
+  setSpeedLabel(); refreshButtons();
+}
+function setSpeedLabel() { document.getElementById('speedVal').textContent = SPEEDS[+speedEl.value] + 'x'; }
+function setSpeedFromServer(s) { if (mode !== 'live') return; const i = SPEEDS.indexOf(s); if (i >= 0) { speedEl.value = i; setSpeedLabel(); } }
+speedEl.oninput = () => { setSpeedLabel(); if (mode === 'live') api('speed', { value: SPEEDS[+speedEl.value] }); };
+document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => setMode(b.dataset.m));
+document.getElementById('bArm').onclick = () => api('arm');
+document.querySelectorAll('#srcSeg button').forEach(b => b.onclick = () => api('source', { value: b.dataset.s }));
+document.getElementById('bSort').onclick = () => api('sort');
+document.getElementById('bStop').onclick = () => api('stop');
+document.getElementById('bHome').onclick = () => api('home');
+document.getElementById('bSave').onclick = () => api('save_replay');
+document.getElementById('bRestart').onclick = () => setMode('replay');
+document.getElementById('bPause').onclick = e => { paused = !paused; e.target.textContent = paused ? '▶ Play' : '❚❚ Pause'; };
+document.getElementById('bView').onclick = () => Object.assign(cam, CAM0);
+
+// orbit / zoom / click-to-place
+let drag = null;
+canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, az: cam.az, el: cam.el, moved: false }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+  cam.az = drag.az - dx * 0.35; cam.el = Math.max(8, Math.min(88, drag.el + dy * 0.3)); });
+canvas.addEventListener('pointerup', e => {
+  if (drag && !drag.moved && mode === 'live' && simulated()) {
+    const r = canvas.getBoundingClientRect(), hit = screenToTable(e.clientX - r.left, e.clientY - r.top);
+    if (hit && Math.hypot(hit[0], hit[1]) < TABLE_R - 4) api('place', { x: +hit[0].toFixed(1), y: +hit[1].toFixed(1), label: placeLabel });
+  }
+  drag = null; });
+canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(220, Math.min(900, cam.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
+window.addEventListener('resize', resize);
+
+resize();
+connectLive();
+setMode(OFFLINE && window.AUTOSORTER_REPLAY ? 'replay' : 'live');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
